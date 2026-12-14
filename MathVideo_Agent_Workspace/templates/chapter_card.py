@@ -19,12 +19,12 @@ def build_transition_card_html(base_dir: Path, method: dict, palette_mode: str =
     return f"""{head}
 <body style="width: 1920px; height: 1080px; position: relative; background: {pal['paper']};">
   <div id="card-wrap" style="position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0;">
-    <div lang="zh-CN" style="font-size: 40px; font-weight: 500; color: {pal['primary']}; line-height: 1.3;">
-      {title}
+    <div id="method-title" lang="zh-CN" style="font-size: 40px; font-weight: 500; color: {pal['primary']}; line-height: 1.3;">
     </div>
     <div id="hint-line" style="margin-top: 28px; font-size: 26px; font-weight: 400; color: {pal['shadegray']};"></div>
   </div>
   <script>
+    renderMixedText(document.getElementById("method-title"), {json.dumps(title, ensure_ascii=False)});
     renderMixedText(document.getElementById("hint-line"), {json.dumps(hint, ensure_ascii=False)});
     function smoothstep(t) {{
       t = Math.max(0.0, Math.min(1.0, t));
@@ -59,8 +59,7 @@ def build_comparison_page_html(base_dir: Path, lesson: dict, palette_mode: str =
 
     return f"""{head}
 <body style="width: 1920px; height: 1080px; position: relative; background: {pal['paper']};">
-  <div lang="zh-CN" style="position: absolute; left: 96px; right: 96px; top: 60px; text-align: center; font-size: 46px; font-weight: 600; color: {pal['primary']}; line-height: 1.25;">
-    {lesson.get("comparison_title", "多解法脉络对比提炼")}
+  <div id="comparison-title" lang="zh-CN" style="position: absolute; left: 96px; right: 96px; top: 60px; text-align: center; font-size: 46px; font-weight: 600; color: {pal['primary']}; line-height: 1.25;">
   </div>
 
   <div style="position: absolute; left: 112px; right: 112px; top: 152px;">
@@ -81,6 +80,7 @@ def build_comparison_page_html(base_dir: Path, lesson: dict, palette_mode: str =
   <div id="overall-summary" style="position: absolute; left: 140px; right: 140px; top: 916px; text-align: center; font-size: 26px; font-weight: 400; color: {pal['shadegray']}; line-height: 1.45;"></div>
 
   <script>
+    renderMixedText(document.getElementById("comparison-title"), {json.dumps(lesson.get("comparison_title", "解法对比"), ensure_ascii=False)});
     const ROWS = {rows_json};
     const tbody = document.getElementById("cmp-body");
     for (const r of ROWS) {{

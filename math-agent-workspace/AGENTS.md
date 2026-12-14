@@ -1,5 +1,7 @@
 # AGENTS.md — 数学讲义与试卷 LaTeX + GeoGebra 分步图重构 Agent 执行指南（V2.0）
 
+成品只写数学内容，不添加制作口号、自评或验算声明。标题、图注、坐标、公式、字幕和答案中的变量下标统一由 LaTeX 或 KaTeX 排在主体右下角。数字用 `a_{1}`，变量用 `S_{n}`，简体中文用正体 `V_{\text{水}}`、`S_{\text{底面积}}`。上下标并存写作 `x_{i}^{2}`。禁止平排、手动偏移和 Unicode 下标。
+
 > **GitHub 标准仓库**：`https://github.com/admbb/math-agent-workspace`
 
 > 本文件面向所有具备终端、Python 3 与 LuaLaTeX 能力的 AI Agent（Gemini / Claude Code / Codex / Cursor 等）。当用户提供一个数学讲义或试卷 PDF 并要求按本工作区规范重构时，请**严格按以下 7 步 SOP 执行**，不得跳步；未完成全题 Python 验算、未通过第 6 步零警告与逐页视觉复核，不得交付。

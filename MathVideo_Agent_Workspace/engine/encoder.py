@@ -71,15 +71,36 @@ def clean_srt_text(raw: str) -> str:
     s = re.sub(r"\\cdot", "·", s)
     s = re.sub(r"\\sim", "~", s)
     s = re.sub(r"\\neq", "≠", s)
-    s = re.sub(r"\\le", "≤", s)
-    s = re.sub(r"\\ge", "≥", s)
+    s = re.sub(r"\\leq?\b", "≤", s)
+    s = re.sub(r"\\geq?\b", "≥", s)
     s = re.sub(r"\\perp", "⊥", s)
     s = re.sub(r"\\triangle", "△", s)
     s = re.sub(r"\\angle", "∠", s)
     s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
     s = re.sub(r"\\mathrm\{([^}]*)\}", r"\1", s)
-    s = re.sub(r"\\d?frac\{([^}]*)\}\{([^}]*)\}", r"(\1)/(\2)", s)
+    # External SRT has no reliable TeX baseline. Preserve the meaning in words.
+    s = re.sub(r"_\{([^{}]+)\}", r"（下标\1）", s)
+    s = re.sub(r"_(\d+|[A-Za-z]|[\u4e00-\u9fff]+)", r"（下标\1）", s)
+    if "_" in s or re.search(r"[\u2080-\u209c]", s):
+        raise ValueError(f"请在 srt_caption 中写出下标的中文读法：{raw}")
+    if re.search(r"思路独立|画面纯净|结论一致|严格几何推导与验算", re.sub(r"[\W_]", "", s)):
+        raise ValueError("请删除字幕中的制作口号")
+    # SRT is plain text. Speak the denominator first, without flattening
+    # stacked fractions to slash notation. Resolve nested groups inside out.
+    frac = re.compile(r"\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}")
+    def group(value):
+        if re.fullmatch(r"\d", value):
+            return "零一二三四五六七八九"[int(value)]
+        return value if value.isalnum() else f"（{value}）"
+    while re.search(r"\\[dt]?frac\b", s):
+        before = s
+        s = re.sub(r"([_^])\{([^{}]+)\}", r"\1(\2)", s)
+        s = frac.sub(lambda m: group(m[2]) + "分之" + group(m[1]), s)
+        if s == before:
+            raise ValueError(f"请为复杂分式提供中文读法字幕：{raw}")
     s = s.replace("{", "").replace("}", "")
+    if re.search(r"[A-Za-z0-9)]\s*[/／⁄∕]\s*[-+(A-Za-z0-9]|[¼½¾⅐-⅞]|教材配套|精讲|教材出版级", s):
+        raise ValueError(f"请在 srt_caption 中使用中文读法并去除宣传字样：{raw}")
     return s
 
 

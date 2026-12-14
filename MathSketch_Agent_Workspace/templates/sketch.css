@@ -21,6 +21,8 @@ aside{margin-left:32px;font-size:19px;text-align:left}
 .result{padding:14px 32px;border:1.2px solid var(--primary);color:var(--primary);font-size:24px}
 footer{width:85%;margin:auto auto 0;border-top:1px solid var(--gridgray);padding:36px 0 20px;font-size:22px}
 .katex{font-size:1em}
+.katex .cjk_fallback{font-family:"Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif!important;font-language-override:"ZHS";font-style:normal}
+.inline-math{display:inline-block;margin-inline:.25em;vertical-align:baseline}
 .observe{display:grid;gap:12px;font-size:26px}
 .observe p{font-size:20px}
 @page{size:1600px 1200px;margin:0}

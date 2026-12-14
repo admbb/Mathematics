@@ -1,5 +1,9 @@
 # 数学讲义与试卷 LaTeX + GeoGebra 分步图重构提示词（Agent 完整复现规范）
 
+成品只写数学内容，不添加制作口号、自评或验算声明。标题、图注、坐标、公式、字幕和答案中的变量下标统一由 LaTeX 或 KaTeX 排在主体右下角。数字用 `a_{1}`，变量用 `S_{n}`，简体中文用正体 `V_{\text{水}}`、`S_{\text{底面积}}`。上下标并存写作 `x_{i}^{2}`。禁止平排、手动偏移和 Unicode 下标。
+
+标题只写数学主题、问题或方法。正文、图注、封面、字幕、页眉页脚均不添加“教材配套精讲”“教材出版级”“同步精讲”等宣传语。所有数学分数均排成上下分式，包括行内文字、角标、坐标、选项、批注、图中标签和答案。主式用 `\dfrac{a}{b}`，行内及角标可用 `\frac{a}{b}`。行高不足时增距、断行或移至独立公式，禁止改成斜线或单字符分数。
+
 > **标准基础工程仓库**：`https://github.com/admbb/math-agent-workspace`
 > **使用方式**：将本提示词与待处理的数学讲义或试卷 PDF（例如《第 XX 讲 …….pdf》）一并发送给具备终端执行、Python 3 与 LuaLaTeX 编译能力的 AI Agent。Agent 启动后**第一步直接克隆该仓库并复用其中的文档类、样式包、GeoGebra 流水线与编译审计脚本**，即可端到端复现同等出版级质量的学生讲义版 PDF、教师解析版 PDF、可编辑 GeoGebra `.ggb` 工程及完整 LaTeX 源码包。
 
@@ -249,7 +253,7 @@ Agent 接到新讲义或试卷 PDF 后，必须严格按以下 7 个阶段顺序
 
 ### 5.2 数学公式精排规范
 
-* 展示型分式优先使用 `\dfrac`，行内分式按行高与可读性合理选用 `\frac` 或斜杠形式，避免行距被撑裂或分式过度拥挤。
+* 所有题干、选项、解析、答案与图形中的分数使用上下分式，必要时增大行距或改用单列。
 * 多行推导必须使用 `align*` 等对齐环境，使等号、不等号或推导符号形成统一视觉基准线；复杂推导可采用左侧公式、右侧 `\quad\text{（理由）}` 批注，严禁通过手工插入空格模拟对齐。
 * 变量用斜体，数字、运算符、单位及标准函数名（`\sin`, `\cos`, `\ln`, `\mathrm{Rt}\triangle`）用正体；括号按内容高度使用 `\left...\right` 或 `\bigl...\bigr` 合理伸缩；分段函数使用 `cases` 环境。
 
@@ -259,7 +263,7 @@ Agent 接到新讲义或试卷 PDF 后，必须严格按以下 7 个阶段顺序
 | :--- | :--- | :--- |
 | `mathexam.cls` | `\documentclass[edition=student\|teacher, theme=color\|print, mode=lecture\|gaokao, fontsize=10pt]{mathexam}` | 默认 `theme=color` 保证学生版与教师版视觉排版完全统一；`edition` 仅控制解析/答案显隐；`theme=print` 按需一键切纯黑白印刷 |
 | `mathlayout.sty` | `\course{...}`、`\title{...}`、`\makemathtitle` | 简洁抬头：仅保留主标题与双线分隔，**不写 `\subtitle` 与 `\notice`** |
-| `mathlayout.sty` | `\lecturesection{...}` | 讲义一级栏目（如「内容综述」「例题精讲」「习题精选」），内置防页尾孤立标题 |
+| `mathlayout.sty` | `\lecturesection{...}` | 讲义一级栏目（如「内容综述」「典型例题」「习题精选」），内置防页尾孤立标题 |
 | `mathlayout.sty` | `\textwithfig[0.64]{左栏题干}{右栏图形}{图注}` | 左文右图防跨页串题容器，左右两栏顶部精准齐平 |
 | `mathlayout.sty` | `\mgstepfig[max_width]{Color\|Print\|Focus}{path}` | 自动测量外部 TikZ 宽度，超宽等比缩放，永不 Overfull `\hbox` |
 | `mathlayout.sty` | `\begin{stepgallery}...\end{stepgallery}` + `\stepcap{标题}{公式}` | 多幅分步图居中并排容器，使用 `\begingroup\centering...\par\endgroup` 消除页首多余 `\topsep` |
@@ -284,7 +288,7 @@ Agent 接到新讲义或试卷 PDF 后，必须严格按以下 7 个阶段顺序
 9. **`solution` 与 `teacheronly` 预留空白严禁使用 `\vspace*{#1}`，必须使用不带星号的 `\par\vspace{#1}`**，彻底杜绝换页时下一页顶部出现 3cm+ 大块空白。
 10. `stepgallery` 严禁包裹 `\begin{center}...\end{center}`，改用 `\begingroup\centering...\par\endgroup`。
 11. `\exampletitle` / `\exercisetitle` 在 `minipage` 顶部抑制段前距，确保首行与右图顶部齐平。
-12. 若首页包含「内容综述」与「教法指导」，控制首图比例使「教法指导」完整留在第 1 页，并在「例题精讲」前分页（`\clearpage`），保证两版第 2 页均从「例题精讲」顶部齐平起排。
+12. 若首页包含「内容综述」与「教法指导」，控制首图比例使「教法指导」完整留在第 1 页，并在「典型例题」前分页（`\clearpage`），保证两版第 2 页均从「典型例题」顶部齐平起排。
 
 ---
 

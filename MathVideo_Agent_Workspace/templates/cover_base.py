@@ -40,8 +40,8 @@ def build_font_probe_html(base_dir: Path, all_chars: set[str], palette_mode: str
   </div>
   <script>
     const pf = document.getElementById("probe-formulas");
-    pf.innerHTML = katex.renderToString(
-      "a_{{5}},\\; x_{{0}},\\; A_{{1}},\\; S_{{n}},\\; v_{{\\mathrm{{max}}}},\\; S_{{\\text{{总}}}},\\; \\left(\\dfrac{{d_{{1}}}}{{d_{{2}}}}\\right)_{{\\max}}",
+    pf.innerHTML = renderFormula(
+      String.raw`a_{{5}},\\; x_{{0}},\\; A_{{1}},\\; S_{{n}},\\; v_{{\\mathrm{{max}}}},\\; S_{{\\text{{总}}}},\\; V_{{\\text{{排水}}}},\\; S_{{\\text{{底}}}}^{{2}},\\; \\dfrac{{V_{{\\text{{水}}}}}}{{S_{{\\text{{底}}}}}}`,
       {{ displayMode: true, throwOnError: true }}
     );
     renderMixedText(
@@ -81,7 +81,6 @@ def build_cover_html(
     title_js = json.dumps(covers["title"], ensure_ascii=False)
     sub_js = json.dumps(covers.get("subtitle_hint", ""), ensure_ascii=False)
     hero_js = json.dumps(covers.get("hero_latex", ""), ensure_ascii=False)
-    footer_js = json.dumps(covers.get("footer_line", ""), ensure_ascii=False)
     bullets_js = json.dumps(covers.get("bullets_16x9", []), ensure_ascii=False)
     svg_builder = hero_svg_fn or default_cover_hero_svg
 
@@ -99,10 +98,8 @@ def build_cover_html(
     <div id="cover-bullets" style="font-size: 26px; color: {pal['geo']}; line-height: 1.65;"></div>
     <div id="cover-hero" style="margin-top: 28px; font-size: 34px; color: {pal['primary']}; text-align: center;"></div>
   </div>
-  <div style="position: absolute; bottom: 170px; left: 224px; right: 224px; border-top: 1px solid {pal['gridgray']};"></div>
-  <div id="cover-footer" lang="zh-CN" style="position: absolute; bottom: 105px; left: 96px; right: 96px; text-align: center; font-size: 28px; color: {pal['shadegray']};"></div>
   <script>
-    document.getElementById("cover-title").textContent = {title_js};
+    renderMixedText(document.getElementById("cover-title"), {title_js});
     const bEl = document.getElementById("cover-bullets");
     {bullets_js}.forEach(line => {{
       const d = document.createElement("div");
@@ -112,9 +109,8 @@ def build_cover_html(
     }});
     const heroTex = {hero_js};
     if (heroTex) {{
-      document.getElementById("cover-hero").innerHTML = katex.renderToString(heroTex, {{ displayMode: true, throwOnError: true }});
+      document.getElementById("cover-hero").innerHTML = renderFormula(heroTex, {{ displayMode: true, throwOnError: true }});
     }}
-    renderMixedText(document.getElementById("cover-footer"), {footer_js});
   </script>
 </body>"""
     elif ratio == "4:3":
@@ -128,40 +124,39 @@ def build_cover_html(
     {geo_svg}
   </svg>
   <div id="cover-hero" style="position: absolute; top: 825px; left: 120px; right: 120px; text-align: center; font-size: 38px; color: {pal['geo']};"></div>
-  <div style="position: absolute; bottom: 164px; left: 192px; right: 192px; border-top: 1px solid {pal['gridgray']};"></div>
-  <div id="cover-footer" lang="zh-CN" style="position: absolute; bottom: 100px; left: 88px; right: 88px; text-align: center; font-size: 28px; color: {pal['shadegray']};"></div>
   <script>
-    document.getElementById("cover-title").textContent = {title_js};
+    renderMixedText(document.getElementById("cover-title"), {title_js});
     renderMixedText(document.getElementById("cover-sub"), {sub_js});
     const heroTex = {hero_js};
     if (heroTex) {{
-      document.getElementById("cover-hero").innerHTML = katex.renderToString(heroTex, {{ displayMode: true, throwOnError: true }});
+      document.getElementById("cover-hero").innerHTML = renderFormula(heroTex, {{ displayMode: true, throwOnError: true }});
     }}
-    renderMixedText(document.getElementById("cover-footer"), {footer_js});
   </script>
 </body>"""
     else:  # 3:4
         w, h = 1200, 1600
         geo_svg = svg_builder(600, 700, 82.0, pal)
         lines_3x4 = covers.get("title_3x4_lines") or [covers["title"]]
-        title_html_3x4 = "<br>".join(lines_3x4)
+        title_lines = json.dumps(lines_3x4, ensure_ascii=False)
         body = f"""
 <body style="width: {w}px; height: {h}px; background: {pal['paper']}; position: relative; overflow: hidden;">
-  <div id="cover-title" lang="zh-CN" style="position: absolute; top: 100px; left: 76px; right: 76px; text-align: center; font-size: 56px; font-weight: 600; color: {pal['primary']}; line-height: 1.32;">{title_html_3x4}</div>
+  <div id="cover-title" lang="zh-CN" style="position: absolute; top: 100px; left: 76px; right: 76px; text-align: center; font-size: 56px; font-weight: 600; color: {pal['primary']}; line-height: 1.32;"></div>
   <div id="cover-sub" lang="zh-CN" style="position: absolute; top: 278px; left: 76px; right: 76px; text-align: center; font-size: 28px; color: {pal['shadegray']};"></div>
   <svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="position: absolute; inset: 0;">
     {geo_svg}
   </svg>
   <div id="cover-hero" style="position: absolute; top: 1085px; left: 64px; right: 64px; text-align: center; font-size: 34px; color: {pal['geo']};"></div>
-  <div style="position: absolute; bottom: 220px; left: 156px; right: 156px; border-top: 1px solid {pal['gridgray']};"></div>
-  <div id="cover-footer" lang="zh-CN" style="position: absolute; bottom: 142px; left: 76px; right: 76px; text-align: center; font-size: 28px; color: {pal['shadegray']};"></div>
   <script>
+    for (const line of {title_lines}) {{
+      const row = document.createElement("div");
+      renderMixedText(row, line);
+      document.getElementById("cover-title").append(row);
+    }}
     renderMixedText(document.getElementById("cover-sub"), {sub_js});
     const heroTex = {hero_js};
     if (heroTex) {{
-      document.getElementById("cover-hero").innerHTML = katex.renderToString(heroTex, {{ displayMode: true, throwOnError: true }});
+      document.getElementById("cover-hero").innerHTML = renderFormula(heroTex, {{ displayMode: true, throwOnError: true }});
     }}
-    renderMixedText(document.getElementById("cover-footer"), {footer_js});
   </script>
 </body>"""
     return f"{head}\n{body}\n</html>"

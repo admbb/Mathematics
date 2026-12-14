@@ -11,7 +11,7 @@ def build_lesson_canvas_html(base_dir: Path, lesson: dict, palette_mode: str = "
       - 顶部脉络进度胶囊导航条 Stepper（top: 108px）
       - 左栏动态 SVG + KaTeX 同步覆盖层 + 实时数值仪表盘（top: 162px）
       - 右栏累计推导链（自动适应 3~5 步字号与间距，防压线 y = 882）
-      - 底部分割线（y = 882）+ 同步字幕（y = 896）+ 脉络提炼（y = 968）
+      - 底部分割线（y = 882）+ 同步字幕（y = 896）+ 方法提炼（y = 968）
 
     为新题目定制时，只需复制本文件为 templates/<topic>.py，
     并替换 JS 中的 `renderLeftVisual(modeIdx, sceneIdx, localT, stepT)` 函数即可。
@@ -149,7 +149,7 @@ def build_lesson_canvas_html(base_dir: Path, lesson: dict, palette_mode: str = "
   #summary-line {{
     position: absolute; left: 120px; right: 120px; top: 968px;
     text-align: center; font-size: 24px; font-weight: 400;
-    color: {pal['primary']}; line-height: 1.4;
+    color: {pal['shadegray']}; line-height: 1.4;
     opacity: 0;
   }}
 </style>
@@ -188,7 +188,7 @@ function addMathLabel(overlay, x, y, tex, color, fontSize = 23) {{
   el.style.top = `${{y}}px`;
   el.style.color = color;
   el.style.fontSize = `${{fontSize}}px`;
-  el.innerHTML = katex.renderToString(tex, {{ displayMode: false, throwOnError: true }});
+  el.innerHTML = renderFormula(tex, {{ displayMode: false, throwOnError: true }});
   overlay.appendChild(el);
 }}
 
@@ -206,12 +206,12 @@ function svgRightAngle(ax, ay, vx, vy, bx, by, size, color) {{
 function renderStepper(scenes, activeIdx) {{
   const bar = document.getElementById("stepper-bar");
   bar.innerHTML = "";
-  scenes.forEach((sc, idx) => {{
+  scenes.slice(0, activeIdx + 1).forEach((sc, idx) => {{
     const pill = document.createElement("div");
-    pill.className = "step-pill" + (idx < activeIdx ? " done" : idx === activeIdx ? " active" : "");
+    pill.className = "step-pill" + (idx < activeIdx ? " done" : " active");
     renderMixedText(pill, sc.step_label || `${{idx + 1}}. 步骤`);
     bar.appendChild(pill);
-    if (idx < scenes.length - 1) {{
+    if (idx < activeIdx) {{
       const arr = document.createElement("span");
       arr.className = "step-arrow";
       arr.textContent = "→";
@@ -225,7 +225,7 @@ function renderDerivationChain(chapter, activeIdx, stepT) {{
   chain.innerHTML = "";
   const totalSteps = chapter.scenes.length;
   const isCompact = totalSteps >= 5;
-  const activeFont = isCompact ? "24px" : "27px";
+  const activeFont = isCompact ? "24px" : "25px";
   const pastFont = isCompact ? "18.5px" : "20px";
 
   for (let i = 0; i <= activeIdx; i++) {{
@@ -246,7 +246,7 @@ function renderDerivationChain(chapter, activeIdx, stepT) {{
       const fDiv = document.createElement("div");
       fDiv.className = "step-card-formula";
       fDiv.style.fontSize = isActive ? activeFont : pastFont;
-      fDiv.innerHTML = katex.renderToString(fm.tex, {{ displayMode: false, throwOnError: true }});
+      fDiv.innerHTML = renderFormula(fm.tex, {{ displayMode: false, throwOnError: true }});
       card.appendChild(fDiv);
       if (isActive && fm.note) {{
         const nDiv = document.createElement("div");
@@ -258,12 +258,12 @@ function renderDerivationChain(chapter, activeIdx, stepT) {{
     chain.appendChild(card);
   }}
 
-  if (chapter.conclusion_latex && activeIdx === totalSteps - 1) {{
+  if (chapter.conclusion_latex && activeIdx === totalSteps - 1 && stepT >= 0.35) {{
     const box = document.createElement("div");
     box.id = "conclusion-box";
     box.style.display = "block";
     box.style.opacity = String(smoothstep(Math.max(0, (stepT - 0.35) / 0.25)));
-    box.innerHTML = katex.renderToString(chapter.conclusion_latex, {{ displayMode: false, throwOnError: true }});
+    box.innerHTML = renderFormula(chapter.conclusion_latex, {{ displayMode: false, throwOnError: true }});
     chain.appendChild(box);
   }}
 }}
@@ -281,25 +281,26 @@ function renderLeftVisual(modeIdx, sceneIdx, localT, stepT) {{
   const [Px, Py] = toScreen(2 * Math.cos(theta), 2 * Math.sin(theta), ox, oy, scale);
   const [Hx, Hy] = toScreen(2 * Math.cos(theta), 0, ox, oy, scale);
 
+  const showFoot = modeIdx >= 0 || sceneIdx >= 2;
   svg.innerHTML = [
     `<line x1="60" y1="${{Oy}}" x2="780" y2="${{Oy}}" stroke="${{PAL.gridgray}}" stroke-width="1.5"/>`,
     `<line x1="${{Ox}}" y1="40" x2="${{Ox}}" y2="610" stroke="${{PAL.gridgray}}" stroke-width="1.5"/>`,
     `<circle cx="${{Ox}}" cy="${{Oy}}" r="${{2 * scale}}" fill="${{PAL.hlblue}}" fill-opacity="0.08" stroke="${{PAL.primary}}" stroke-width="2.4"/>`,
     `<line x1="${{Ox}}" y1="${{Oy}}" x2="${{Px}}" y2="${{Py}}" stroke="${{PAL.auxred}}" stroke-width="2.4"/>`,
-    `<line x1="${{Px}}" y1="${{Py}}" x2="${{Hx}}" y2="${{Hy}}" stroke="${{PAL.hlblue}}" stroke-width="2.2" stroke-dasharray="5,4"/>`,
-    svgRightAngle(Px, Py, Hx, Hy, Ox, Oy, 12, PAL.hlblue),
+    ...(showFoot ? [`<line x1="${{Px}}" y1="${{Py}}" x2="${{Hx}}" y2="${{Hy}}" stroke="${{PAL.hlblue}}" stroke-width="2.2" stroke-dasharray="5,4"/>`,
+    svgRightAngle(Px, Py, Hx, Hy, Ox, Oy, 12, PAL.hlblue)] : []),
     `<circle cx="${{Ox}}" cy="${{Oy}}" r="4.5" fill="${{PAL.primary}}"/>`,
     `<circle cx="${{Px}}" cy="${{Py}}" r="5.5" fill="${{PAL.auxred}}"/>`
   ].join("\\n");
 
   addMathLabel(overlay, Ox - 18, Oy + 20, "O", PAL.primary, 24);
   addMathLabel(overlay, Px + 18, Py - 18, "P", PAL.auxred, 24);
-  addMathLabel(overlay, Hx, Hy + 22, "H", PAL.hlblue, 22);
+  if (showFoot) addMathLabel(overlay, Hx, Hy + 22, "H", PAL.hlblue, 22);
 
   if (modeIdx === -1 && sceneIdx === 1) {{
     hud.style.display = "block";
     const deg = (theta * 180 / Math.PI).toFixed(1);
-    hud.innerHTML = katex.renderToString(`\\theta = ${{deg}}^{{\\circ}},\\; y_{{P}} = ${{(2 * Math.sin(theta)).toFixed(2)}}`, {{ displayMode: false, throwOnError: true }});
+    hud.innerHTML = renderFormula(String.raw`\\theta = ${{deg}}^{{\\circ}},\\; y_{{P}} = ${{(2 * Math.sin(theta)).toFixed(2)}}`, {{ displayMode: false, throwOnError: true }});
   }} else {{
     hud.style.display = "none";
   }}
@@ -307,38 +308,36 @@ function renderLeftVisual(modeIdx, sceneIdx, localT, stepT) {{
 
 function renderFrame(modeIdx, t) {{
   const chapter = (modeIdx === -1) ? LESSON.intro : LESSON.methods[modeIdx];
-  document.getElementById("main-title").textContent = chapter.video_title;
-  document.getElementById("left-title").textContent = chapter.left_title || "几何示意图";
-  document.getElementById("right-title").textContent = chapter.right_title || "脉络推导链";
+  renderMixedText(document.getElementById("main-title"), chapter.video_title);
+  renderMixedText(document.getElementById("left-title"), chapter.left_title || "几何示意图");
+  renderMixedText(document.getElementById("right-title"), chapter.right_title || "脉络推导链");
 
   const scenes = chapter.scenes;
-  let activeIdx = scenes.length - 1;
-  let localT = 0;
-  for (let i = 0; i < scenes.length; i++) {{
-    const st = scenes[i].start;
-    const dur = scenes[i].duration;
-    if (t >= st && t < st + dur) {{
-      activeIdx = i;
-      localT = t - st;
-      break;
-    }}
-    if (i === scenes.length - 1 && t >= st + dur) {{
-      activeIdx = i;
-      localT = dur;
-    }}
+  // Always reconstruct the visible prefix, including after a seek or a gap.
+  let activeIdx = -1;
+  while (activeIdx + 1 < scenes.length && scenes[activeIdx + 1].start <= t) activeIdx++;
+  if (activeIdx < 0) {{
+    for (const id of ["stepper-bar", "derivation-chain", "caption-line", "summary-line",
+                      "geo-labels", "live-hud"]) document.getElementById(id).replaceChildren();
+    document.querySelector("#geo-svg").replaceChildren();
+    document.getElementById("live-hud").style.display = "none";
+    return;
   }}
-  const stepT = Math.max(0, Math.min(1, localT / (scenes[activeIdx].duration || 1)));
+  const sc = scenes[activeIdx];
+  const localT = Math.min(t - sc.start, sc.duration);
+  const stepT = localT / sc.duration;
 
   renderStepper(scenes, activeIdx);
   renderDerivationChain(chapter, activeIdx, stepT);
   renderLeftVisual(modeIdx, activeIdx, localT, stepT);
-  renderMixedText(document.getElementById("caption-line"), scenes[activeIdx].caption || "");
+  renderMixedText(document.getElementById("caption-line"), t < sc.start + sc.duration ? sc.caption : "");
 
   const sumEl = document.getElementById("summary-line");
-  if (chapter.summary && activeIdx === scenes.length - 1) {{
-    renderMixedText(sumEl, "脉络提炼：" + chapter.summary);
+  if (chapter.summary && activeIdx === scenes.length - 1 && stepT >= 0.4) {{
+    renderMixedText(sumEl, "方法提炼：" + chapter.summary);
     sumEl.style.opacity = String(smoothstep(Math.max(0, (stepT - 0.4) / 0.25)));
   }} else {{
+    sumEl.replaceChildren();
     sumEl.style.opacity = "0";
   }}
 }}

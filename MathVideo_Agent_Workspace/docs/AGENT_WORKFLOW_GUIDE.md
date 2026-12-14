@@ -1,5 +1,9 @@
 # MathVideo Agent 端到端实战操作手册（SOP & 避坑指南）
 
+成品只写数学内容，不添加制作口号、自评或验算声明。标题、图注、坐标、公式、字幕和答案中的变量下标统一由 LaTeX 或 KaTeX 排在主体右下角。数字用 `a_{1}`，变量用 `S_{n}`，简体中文用正体 `V_{\text{水}}`、`S_{\text{底面积}}`。上下标并存写作 `x_{i}^{2}`。禁止平排、手动偏移和 Unicode 下标。
+
+预检时逐张检查 `prev_*_step*.png`，第 k 步应有 k 个步骤标签和 k−1 条连接箭头。退回前一步时确认后续图形、文字与结论均消失。
+
 本手册面向执行制作任务的 AI Agent，将 `MathVideo_Prompt_V1.5.md` 拆解为可直接落地的工程步骤与高频排雷清单。
 
 ---
@@ -17,7 +21,7 @@
 1. 复制 `lessons/series.template.json` 为 `lessons/series.json`。
 2. 确认字段完整性：
    - `style_version`: `"1.5"`，`palette_mode`: `"mode_a"`（默认 9 色语义色板）或 `"mode_b"`（纯黑白灰六阶）；
-   - `covers`：`title`、`title_3x4_lines`（3:4 竖版推荐折行）、`subtitle_hint`、`hero_latex`、`bullets_16x9`（克制列出各法 1 行定位）、`footer_line`；
+   - `covers`：`title`、`title_3x4_lines`（3:4 竖版推荐折行）、`subtitle_hint`、`hero_latex`、`bullets_16x9`（克制列出各法 1 行定位），不使用 `footer_line`；
    - `intro`：3 步审题开篇（每步 `6.0 s`，总计 `18.0 s`），含基础量定位、动点实时数值观察、多解法全局脉络总览；
    - `methods`：每种解法 3–5 步（每步 `9.0–11.0 s`），每步含精炼 `step_label`（如 `"1. 建系定标"`，禁止使用 `①②③` 特殊圈码）、`formulas`（每条含 `tex` 与一行 `note`）、`caption`（同步字幕）；
    - `overall_comparison` 与 `overall_summary`：四列对比表与全题总结。
@@ -40,7 +44,7 @@ python3 main.py --step preview
 **【强制动作】**：用图像查看工具逐张检查 `output/_tmp_html/prev_*.png`，重点排查：
 - [ ] 左栏几何点位字母、垂足直角符号、角度弧线、线段长度标注无互相遮挡；
 - [ ] 右栏累计推导链 + 最终结论框底部严格位于底部分割线 `y = 882 px` 之上（至少留 `12 px` 净空）；
-- [ ] 底部字幕若含分式，行高不与下方 `y = 968 px` 的「脉络提炼」碰撞；
+- [ ] 底部字幕若含分式，行高不与下方 `y = 968 px` 的「方法提炼」碰撞；
 - [ ] 公式内无转义丢失（例如 `\lambda` 误成 `lambda`、`\vec` 误成退格控制符）。
 
 ### Step 5：模块化分步渲染与拼接
@@ -68,7 +72,7 @@ python3 main.py --step concat
    - 凡是直接写在 Python f-string 里的 JS 字符串（如 `katex.renderToString("\\dfrac{a}{b}")`），在 Python 中必须双写反斜杠 `\\\\dfrac`，或优先将所有公式放进 `lessons/series.json` 并通过 `json.dumps(..., ensure_ascii=False)` 注入 HTML，从根源杜绝反斜杠被 Python 或 JS 吞掉！
 2. **右栏 5 步累计推导链垂直溢出（压线 `y = 882`）**
    - 3–4 步解法当前步公式可用 `26–28 px`；5 步解法当前步公式锁定 `24 px`、前序步公式 `18.5–19.5 px`、卡片间距 `8–10 px`，并保证前序步折叠掉 `note` 注释，只保留精简步骤标签与核心公式。
-3. **字幕行内 `\dfrac` 撑高撞击下方「脉络提炼」**
+3. **字幕行内 `\dfrac` 撑高撞击下方「方法提炼」**
    - 主体推导区与结论框统一用 `\dfrac{a}{b}`；底部 `y = 896` 同步字幕如果同时含高大括号与分式，优先改用紧凑行内 `\frac{a}{b}`，确保不与 `y = 968` 碰撞。
 4. **多解法增删与局部返工**
    - 修改某一种解法（如 `m1`）后，无需重跑其他未改解法！只需：`--step preview` → 目视确认 → `--step m1` → `--step concat`（`concat` 会自动补齐任何缺失的章节过渡卡 `_tmp_trans_k.mp4`）。

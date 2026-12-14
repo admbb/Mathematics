@@ -57,6 +57,10 @@ def _load_val(val_path: Path, series: dict, font_meta: dict, cmap_reg: dict, cma
     }
 
 
+def chapter_duration(chapter: dict) -> float:
+    return max(sc["start"] + sc["duration"] for sc in chapter["scenes"])
+
+
 def _resolve_method_indices(step: str, total_methods: int) -> list[int]:
     if step == "all":
         return list(range(total_methods))
@@ -99,6 +103,17 @@ def main() -> None:
     palette_mode = series.get("palette_mode", "mode_a")
     fps = series.get("fps", 30)
     lesson = series["lessons"][0]
+    lesson.get("covers", {}).pop("footer_line", None)
+    for chapter in [lesson.get("intro"), *lesson["methods"]]:
+        if chapter is None:
+            continue
+        end = 0.0
+        for sc in chapter["scenes"]:
+            if sc["start"] < end - 1e-8 or sc["duration"] <= 0:
+                raise ValueError("分镜须按时间排列，时长为正且不能重叠")
+            end = sc["start"] + sc["duration"]
+        if not end:
+            raise ValueError("章节缺少分镜")
     lid = lesson["lesson_id"]
     l_out = OUTPUT_DIR / lid
     l_out.mkdir(parents=True, exist_ok=True)
@@ -135,15 +150,15 @@ def main() -> None:
 
         if args.step == "preview":
             previews: list[tuple[str, str]] = []
-            if lesson.get("intro"):
-                intro_scenes = lesson["intro"]["scenes"]
-                mid_t = intro_scenes[min(1, len(intro_scenes) - 1)]["start"] + 3.0
-                end_t = sum(sc["duration"] for sc in intro_scenes)
-                previews.append(("prev_intro_mid.png", f"renderFrame(-1, {mid_t:.2f})"))
-                previews.append(("prev_intro_final.png", f"renderFrame(-1, {end_t:.2f})"))
-            for idx, m in enumerate(methods):
-                end_t = sum(sc["duration"] for sc in m["scenes"])
-                previews.append((f"prev_m{idx+1}_final.png", f"renderFrame({idx}, {end_t:.2f})"))
+            for idx, chapter in enumerate([lesson.get("intro"), *methods], start=-1):
+                if not chapter:
+                    continue
+                tag = "intro" if idx == -1 else f"m{idx+1}"
+                for number, sc in enumerate(chapter["scenes"], 1):
+                    at = sc["start"] + 0.5 * sc["duration"]
+                    previews.append((f"prev_{tag}_step{number:02d}.png", f"renderFrame({idx}, {at})"))
+                end_t = max(0, chapter_duration(chapter) - 1 / fps)
+                previews.append((f"prev_{tag}_final.png", f"renderFrame({idx}, {end_t})"))
 
             for fname, js_call in previews:
                 _verify_page(page, lhtml, 1920, 1080, js_call)
@@ -191,7 +206,7 @@ def main() -> None:
         if args.step in ("all", "intro") and lesson.get("intro"):
             intro = lesson["intro"]
             _verify_page(page, lhtml, 1920, 1080, "renderFrame(-1, 0)")
-            idur = sum(sc["duration"] for sc in intro["scenes"])
+            idur = chapter_duration(intro)
             nframes = round(idur * fps)
             intro_mp4 = l_out / "intro.mp4"
             enc = VideoPipeEncoder(intro_mp4, 1920, 1080, fps)
@@ -204,7 +219,7 @@ def main() -> None:
             enc.close()
             (l_out / "intro_final_frame.png").write_bytes(last_png)
             l_val["runtime_dom"]["intro"] = page.evaluate("verifyRuntimeFontsAndDom()")
-            i_srt = [(sc["start"], sc["start"] + sc["duration"], sc["caption"]) for sc in intro["scenes"]]
+            i_srt = [(sc["start"], sc["start"] + sc["duration"], sc.get("srt_caption", sc["caption"])) for sc in intro["scenes"]]
             write_srt(i_srt, l_out / "intro.srt")
             l_val["videos"]["intro"] = verify_video_ffprobe(intro_mp4)
 
@@ -222,7 +237,7 @@ def main() -> None:
                 enc_t.close()
 
             _verify_page(page, lhtml, 1920, 1080, f"renderFrame({m_idx}, 0)")
-            mdur = sum(sc["duration"] for sc in m["scenes"])
+            mdur = chapter_duration(m)
             nframes = round(mdur * fps)
             m_mp4 = l_out / f"{m['method_id']}.mp4"
             enc = VideoPipeEncoder(m_mp4, 1920, 1080, fps)
@@ -236,7 +251,7 @@ def main() -> None:
 
             (l_out / f"{m['method_id']}_final_frame.png").write_bytes(last_png)
             l_val["runtime_dom"][m["method_id"]] = page.evaluate("verifyRuntimeFontsAndDom()")
-            m_srt = [(sc["start"], sc["start"] + sc["duration"], sc["caption"]) for sc in m["scenes"]]
+            m_srt = [(sc["start"], sc["start"] + sc["duration"], sc.get("srt_caption", sc["caption"])) for sc in m["scenes"]]
             write_srt(m_srt, l_out / f"{m['method_id']}.srt")
             l_val["videos"][m["method_id"]] = verify_video_ffprobe(m_mp4)
 
@@ -249,8 +264,8 @@ def main() -> None:
                 intro = lesson["intro"]
                 segment_paths.append(l_out / "intro.mp4")
                 for sc in intro["scenes"]:
-                    combined_srt.append((time_cursor + sc["start"], time_cursor + sc["start"] + sc["duration"], sc["caption"]))
-                time_cursor += sum(sc["duration"] for sc in intro["scenes"])
+                    combined_srt.append((time_cursor + sc["start"], time_cursor + sc["start"] + sc["duration"], sc.get("srt_caption", sc["caption"])))
+                time_cursor += chapter_duration(intro)
 
             for m_idx, m in enumerate(methods):
                 if len(methods) > 1 or lesson.get("intro"):
@@ -269,8 +284,8 @@ def main() -> None:
 
                 segment_paths.append(l_out / f"{m['method_id']}.mp4")
                 for sc in m["scenes"]:
-                    combined_srt.append((time_cursor + sc["start"], time_cursor + sc["start"] + sc["duration"], sc["caption"]))
-                time_cursor += sum(sc["duration"] for sc in m["scenes"])
+                    combined_srt.append((time_cursor + sc["start"], time_cursor + sc["start"] + sc["duration"], sc.get("srt_caption", sc["caption"])))
+                time_cursor += chapter_duration(m)
 
             if lesson.get("overall_comparison"):
                 cmp_html = TMP_HTML_DIR / f"{lid}_cmp.html"

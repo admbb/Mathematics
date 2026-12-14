@@ -100,31 +100,30 @@ function escapeHtml(str) {{
     .replace(/>/g, "&gt;");
 }}
 
-function renderMixedText(container, rawText) {{
-  if (!rawText) {{
-    container.innerHTML = "";
-    return;
-  }}
-  const parts = rawText.split(/(\\$[^$]+\\$)/g);
-  let html = "";
-  for (const part of parts) {{
-    if (!part) continue;
-    if (part.startsWith("$") && part.endsWith("$") && part.length >= 2) {{
-      const tex = part.slice(1, -1);
-      const rendered = katex.renderToString(tex, {{
-        displayMode: false,
-        throwOnError: true
-      }});
-      html += `<span class="inline-math">${{rendered}}</span>`;
-    }} else {{
-      html += `<span lang="zh-CN">${{escapeHtml(part)}}</span>`;
-    }}
-  }}
-  container.innerHTML = html;
-}}
+{(base_dir / "engine" / "math_display.js").read_text(encoding="utf-8")}
+window.addEventListener("error", e => window.renderFailure = e.message);
 
 async function verifyRuntimeFontsAndDom() {{
+  if (window.renderFailure) throw Error(window.renderFailure);
   await document.fonts.ready;
+  const chain = document.getElementById("derivation-chain");
+  if (chain) {{
+    const cards = chain.querySelectorAll(".step-card");
+    const pills = document.querySelectorAll("#stepper-bar .step-pill");
+    const arrows = document.querySelectorAll("#stepper-bar .step-arrow");
+    if (pills.length !== cards.length || arrows.length !== Math.max(0, cards.length - 1))
+      throw Error("进度条与可见推导步数不一致");
+    for (const node of chain.children) {{
+      if (node.getBoundingClientRect().bottom > 882 || node.scrollWidth > node.clientWidth + 1)
+        throw Error("推导超出版面，请拆分步骤或将长式分行");
+    }}
+    for (const [id, limit] of [["caption-line", 968], ["summary-line", 1080], ["stepper-bar", 162]]) {{
+      const node = document.getElementById(id);
+      if (node && (node.getBoundingClientRect().top + node.scrollHeight > limit ||
+                   node.scrollWidth > node.clientWidth + 1))
+        throw Error(id + " 超出安全区，请缩短文字或拆分公式");
+    }}
+  }}
   const loadedSC = [];
   const loadedKatex = [];
   for (const f of document.fonts) {{
