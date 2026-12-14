@@ -1,0 +1,293 @@
+% mathquestions.sty — 统一数学题型与学生版/教师版双模系统 (v1.1)
+% 借鉴并改进 BHCexam：支持单源双版、填空自适应答案、选择题真实宽度自动排布、防计数器漂移隐藏解析与题解强视觉分层
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{mathquestions}[2026/12/13 v1.1 Unified Math Questions & Student/Teacher System]
+
+\RequirePackage{xparse}
+\RequirePackage{etoolbox}
+\RequirePackage{tabularx}
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+
+% ==================== 1. 学生版 / 教师版与视觉主题开关 ====================
+\newif\ifmath@teacher
+\math@teachertrue
+\newif\ifmath@printtheme
+\math@printthemefalse
+
+\newcommand{\mathsettheme}[1]{%
+  \edef\math@th{#1}%
+  \def\math@pr{print}%
+  \ifx\math@th\math@pr
+    \math@printthemetrue
+    \mathgeomode{Print}%
+    \mgLayoutInitColors
+    \colorlet{mgAnalysisBg}{mgFillSoft}%
+    \colorlet{mgRemarkBg}{mgFillSoft}%
+  \else
+    \math@printthemefalse
+    \mathgeomode{Color}%
+    \mgLayoutInitColors
+  \fi
+}
+
+% 学生版与教师版视觉排版完全统一，仅切换解析与答案显隐
+\newcommand{\mathsetedition}[1]{%
+  \edef\math@ed{#1}%
+  \def\math@st{student}%
+  \ifx\math@ed\math@st
+    \math@teacherfalse
+    \editionlabel{学生讲义版}%
+  \else
+    \math@teachertrue
+    \editionlabel{教师解析版}%
+  \fi
+}
+
+% ==================== 2. 题号与分值计数器 ====================
+\newcounter{mathGroup}
+\newcounter{mathQuestion}
+\newcounter{mathExample}
+\newcounter{mathExercise}
+\newcounter{mathSubQuestion}
+\newcounter{mathTotalScore}
+
+% 纯 LaTeX 中文数字映射（不依赖 ctex）
+\newcommand{\mathzhnum}[1]{%
+  \ifcase\value{#1}\or 一\or 二\or 三\or 四\or 五\or 六\or 七\or 八\or 九\or 十\else\arabic{#1}\fi
+}
+
+% 大题分组（支持试卷模式自动分值）
+\NewDocumentCommand{\questiongroup}{m m}{%
+  \stepcounter{mathGroup}%
+  \par\vspace{10pt}%
+  \mathneedspace{5\baselineskip}%
+  \noindent{\normalsize\bfseries\sffamily\color{mgPrimary}\mathzhnum{mathGroup}、#1}%
+  \if\relax\detokenize{#2}\relax\else
+    \quad{\small\color{mgShadeGray}#2}%
+  \fi
+  \par\nopagebreak\vspace{4pt}%
+}
+
+% 例题标题（深蓝实心徽章 + 轻量模型副标，与下方解析区一目了然区分）
+\NewDocumentCommand{\exampletitle}{m o}{%
+  \stepcounter{mathExample}%
+  \setcounter{mathSubQuestion}{0}%
+  \if@minipage\else\mg@probsep\fi%
+  \noindent\tikz[baseline=(n.base)]{%
+    \node[fill=mgPrimary, text=white, rounded corners=2pt,
+          inner xsep=5.5pt, inner ysep=1.8pt,
+          font=\sffamily\bfseries\small] (n) {#1};%
+  }%
+  \IfValueT{#2}{\hspace{0.35em}{\footnotesize\sffamily\color{mgPrimary!80}〔#2〕}}%
+  \hspace{0.4em}\ignorespaces
+}
+
+% 习题条目（统一徽章视觉）
+\NewDocumentCommand{\exercisetitle}{m o}{%
+  \stepcounter{mathExercise}%
+  \setcounter{mathSubQuestion}{0}%
+  \if@minipage\else\mg@probsep\fi%
+  \noindent\tikz[baseline=(n.base)]{%
+    \node[fill=mgPrimary, text=white, rounded corners=2pt,
+          inner xsep=5pt, inner ysep=1.5pt,
+          font=\sffamily\bfseries\footnotesize] (n) {习题 #1};%
+  }%
+  \IfValueT{#2}{\hspace{0.35em}{\footnotesize\sffamily\color{mgPrimary!80}〔#2〕}}%
+  \hspace{0.45em}\ignorespaces
+}
+
+% 小问编号
+\NewDocumentCommand{\subq}{o}{%
+  \stepcounter{mathSubQuestion}%
+  \par\noindent\hspace{1.5em}(\arabic{mathSubQuestion})%
+  \IfValueT{#1}{{\footnotesize\color{mgShadeGray}（#1分）}}%
+  \hspace{0.35em}\ignorespaces
+}
+
+% ==================== 3. 填空命令（学生版留空 / 教师版填答） ====================
+% 用法：\fillin[宽度]{答案}
+\NewDocumentCommand{\fillin}{O{1.7cm} m}{%
+  \if\relax\detokenize{#2}\relax
+    \ifmmode\underline{\text{\makebox[#1]{}}}\else\underline{\makebox[#1]{}}\fi
+  \else
+    \ifmath@teacher
+      \ifmmode
+        \underline{\;{\color{mgPrimary}#2}\;}%
+      \else
+        \underline{\hspace{0.45em}{\color{mgPrimary}\bfseries #2}\hspace{0.45em}}%
+      \fi
+    \else
+      \ifmmode
+        \underline{\text{\makebox[#1]{}}}%
+      \else
+        \underline{\makebox[#1]{}}%
+      \fi
+    \fi
+  \fi
+}
+
+% ==================== 4. 选择题真实宽度自动排布（改进自 BHCexam） ====================
+\newlength{\mq@wa}\newlength{\mq@wb}\newlength{\mq@wc}\newlength{\mq@wd}\newlength{\mq@wmax}
+\newlength{\mq@colw}
+\newcommand{\mq@optitem}[2]{%
+  \hangindent=1.8em\hangafter=1\noindent\makebox[1.8em][l]{\textbf{#1.}}#2%
+}
+
+\NewDocumentCommand{\fourchoices}{O{auto} m m m m}{%
+  \par\nopagebreak\vspace{3pt}%
+  \settowidth{\mq@wa}{\textbf{A.}~#2\quad}%
+  \settowidth{\mq@wb}{\textbf{B.}~#3\quad}%
+  \settowidth{\mq@wc}{\textbf{C.}~#4\quad}%
+  \settowidth{\mq@wd}{\textbf{D.}~#5\quad}%
+  \setlength{\mq@wmax}{\mq@wa}%
+  \ifdim\mq@wb>\mq@wmax \setlength{\mq@wmax}{\mq@wb}\fi
+  \ifdim\mq@wc>\mq@wmax \setlength{\mq@wmax}{\mq@wc}\fi
+  \ifdim\mq@wd>\mq@wmax \setlength{\mq@wmax}{\mq@wd}\fi
+  \def\mq@layout{#1}%
+  \def\mq@auto{auto}%
+  \ifx\mq@layout\mq@auto
+    \ifdim\mq@wmax>0.46\linewidth
+      \def\mq@layout{1}%
+    \else\ifdim\mq@wmax>0.23\linewidth
+      \def\mq@layout{2}%
+    \else
+      \def\mq@layout{4}%
+    \fi\fi
+  \fi
+  \def\mq@one{1}\def\mq@two{2}%
+  \ifx\mq@layout\mq@one
+    \noindent\begin{tabularx}{\linewidth}{@{}X@{}}
+      \mq@optitem{A}{#2} \\[2pt]
+      \mq@optitem{B}{#3} \\[2pt]
+      \mq@optitem{C}{#4} \\[2pt]
+      \mq@optitem{D}{#5}
+    \end{tabularx}%
+  \else\ifx\mq@layout\mq@two
+    \noindent\begin{tabularx}{\linewidth}{@{}X@{\hspace{1.2em}}X@{}}
+      \mq@optitem{A}{#2} & \mq@optitem{B}{#3} \\[2pt]
+      \mq@optitem{C}{#4} & \mq@optitem{D}{#5}
+    \end{tabularx}%
+  \else
+    \noindent\begin{tabularx}{\linewidth}{@{}X@{\hspace{0.8em}}X@{\hspace{0.8em}}X@{\hspace{0.8em}}X@{}}
+      \mq@optitem{A}{#2} & \mq@optitem{B}{#3} & \mq@optitem{C}{#4} & \mq@optitem{D}{#5}
+    \end{tabularx}%
+  \fi\fi
+  \par\vspace{3pt}%
+}
+
+% ==================== 5. 教师解析 / 分析 / 评注 / 教法条件环境 ====================
+% 安全隐藏：使用 xparse +b 捕获正文，学生版直接丢弃不执行，彻底避免 BHCexam \vbox 导致的计数器/图形副作用
+\NewDocumentEnvironment{teacheronly}{O{0pt} +b}{%
+  \ifmath@teacher
+    #2%
+  \else
+    \ifdim #1>0pt \par\vspace{#1}\fi
+  \fi
+}{}
+
+% 仅学生版显示（如答题留白提示）
+\NewDocumentEnvironment{studentonly}{+b}{%
+  \ifmath@teacher\else #1\fi
+}{}
+
+% 结构化小标签（保留兼容）
+\newcommand{\taglabel}[1]{%
+  \par\vspace{3pt}\noindent{\bfseries\sffamily\color{mgPrimary}【#1】}\hspace{0.3em}\ignorespaces
+}
+
+% 轻盈左竖条衬底盒（用于【分析】与【评注】，缩进+语义色条+柔和底色）
+\newcommand{\mg@leftbarbox}[4]{%
+  \par\nopagebreak\vspace{4pt}%
+  \noindent\hspace{0.8em}%
+  \begin{tikzpicture}
+    \node[
+      inner xsep=8pt, inner ysep=5.5pt,
+      fill=#2,
+      text width=\dimexpr\linewidth - 0.8em - 18.5pt\relax,
+      align=justify,
+      anchor=north west
+    ] (box) {%
+      \color{mgSolText}%
+      \tikz[baseline=(lbl.base)]{%
+        \node[fill=#1!16, text=#1!90!black, rounded corners=1.5pt,
+              inner xsep=4.5pt, inner ysep=1.2pt,
+              font=\sffamily\bfseries\footnotesize] (lbl) {#3};%
+      }\hspace{0.45em}#4%
+    };
+    \fill[#1] (box.north west) rectangle ([xshift=2.2pt]box.south west);
+  \end{tikzpicture}\par
+  \vspace{3pt}%
+}
+
+% 【分析】：清澈蓝左竖条 + 浅蓝衬底
+\NewDocumentEnvironment{analysis}{+b}{%
+  \ifmath@teacher
+    \ifmath@printtheme
+      \mg@leftbarbox{mgPrimary}{mgAnalysisBg}{分析}{#1}%
+    \else
+      \mg@leftbarbox{mgHlBlue}{mgAnalysisBg}{分析}{#1}%
+    \fi
+  \fi
+}{}
+
+% 【解答】：支持自然跨页的缩进解析区 + 墨绿语义徽章 + 深墨蓝灰正文
+\NewDocumentEnvironment{solution}{O{3.2cm} +b}{%
+  \ifmath@teacher
+    \begin{list}{}{%
+      \setlength{\leftmargin}{1.35em}%
+      \setlength{\rightmargin}{0.2em}%
+      \setlength{\topsep}{5pt}%
+      \setlength{\partopsep}{0pt}%
+      \setlength{\parsep}{4.5pt}%
+      \setlength{\itemsep}{2pt}%
+    }\item\relax
+      \color{mgSolText}%
+      \setlength{\abovedisplayskip}{6pt}%
+      \setlength{\belowdisplayskip}{6pt}%
+      \noindent\tikz[baseline=(lbl.base)]{%
+        \ifmath@printtheme
+          \node[fill=mgPrimary!10, draw=mgPrimary!55, line width=0.5pt,
+                text=mgPrimary, rounded corners=1.5pt,
+                inner xsep=5pt, inner ysep=1.3pt,
+                font=\sffamily\bfseries\footnotesize] (lbl) {解答};%
+        \else
+          \node[fill=mgHlGreen!13, draw=mgHlGreen!55, line width=0.5pt,
+                text=mgHlGreen!90!black, rounded corners=1.5pt,
+                inner xsep=5pt, inner ysep=1.3pt,
+                font=\sffamily\bfseries\footnotesize] (lbl) {解答};%
+        \fi
+      }\hspace{0.45em}\ignorespaces#2\par
+    \end{list}%
+  \else
+    \ifdim #1>0pt
+      \par\vspace{#1}%
+    \fi
+  \fi
+}{}
+
+% 【评注】：暖琥珀橙左竖条 + 浅暖色衬底
+\NewDocumentEnvironment{remark}{+b}{%
+  \ifmath@teacher
+    \ifmath@printtheme
+      \mg@leftbarbox{mgShadeGray}{mgRemarkBg}{评注}{#1}%
+    \else
+      \mg@leftbarbox{mgHlOrange}{mgRemarkBg}{评注}{#1}%
+    \fi
+  \fi
+}{}
+
+\NewDocumentEnvironment{teacherguide}{+b}{%
+  \ifmath@teacher
+    \lecturesection{教法指导}#1\par
+  \fi
+}{}
+
+% 仅在教师版展示的分步图解容器
+\NewDocumentEnvironment{teachersteps}{+b}{%
+  \ifmath@teacher
+    \par\nopagebreak\vspace{2pt}#1\par\vspace{2pt}%
+  \fi
+}{}
+
+\endinput

@@ -1,0 +1,34 @@
+% XeLaTeX. Change color to print for grayscale.
+\documentclass[UTF8,fontset=none,a4paper,twoside,openany]{ctexbook}
+\newcommand{\BookTheme}{color}
+\newcommand{\BookEdition}{selfstudy}% student | teacher | selfstudy
+\usepackage[inner=26mm,outer=22mm,top=24mm,bottom=25mm]{geometry}
+\usepackage{amsmath,amsthm,unicode-math,xcolor,graphicx,etoolbox}
+\usepackage[hidelinks]{hyperref}
+\input{mgpalette.tex}
+\ifdefstring{\BookTheme}{print}{\mgPalettePrint}{\ifdefstring{\BookTheme}{color}{}{\PackageError{MathText}{Unknown theme}{Use color or print}}}
+\IfFontExistsTF{Source Han Serif SC}{\setCJKmainfont{Source Han Serif SC}}{
+  \IfFontExistsTF{Noto Serif CJK SC}{\setCJKmainfont{Noto Serif CJK SC}}{\setCJKmainfont{FandolSong-Regular.otf}[BoldFont=FandolSong-Bold.otf]}}
+\IfFontExistsTF{Source Han Sans SC}{\setCJKsansfont{Source Han Sans SC}}{
+  \IfFontExistsTF{Noto Sans CJK SC}{\setCJKsansfont{Noto Sans CJK SC}}{\setCJKsansfont{FandolHei-Regular.otf}[BoldFont=FandolHei-Bold.otf]}}
+\IfFontExistsTF{STIX Two Math}{\setmathfont{STIX Two Math}}{\setmathfont{Latin Modern Math}}
+\ctexset{
+ chapter={format=\centering\sffamily\bfseries\color{mgPrimary}\fontsize{24}{32}\selectfont,beforeskip=8pt,afterskip=24pt},
+ section={format=\raggedright\sffamily\bfseries\color{mgPrimary}\fontsize{18}{26}\selectfont},
+ subsection={format=\raggedright\sffamily\color{mgPrimary}\fontsize{14}{21}\selectfont}}
+\newtheoremstyle{bookmath}{10pt}{10pt}{\normalfont}{}{\sffamily\bfseries\color{mgPrimary}\fontsize{12}{19}\selectfont}{}{1em}{}
+\theoremstyle{bookmath}
+\newtheorem{definition}{定义}[chapter]
+\newtheorem{theorem}{定理}[chapter]
+\newtheorem{example}{例}[chapter]
+\renewcommand{\proofname}{证明}
+\numberwithin{equation}{chapter}
+\pagestyle{plain}
+\AtBeginDocument{\renewcommand{\baselinestretch}{1}\appto\normalsize{\fontsize{11.5pt}{19pt}\selectfont}\normalsize
+\setlength{\parindent}{2\ccwd}\setlength{\jot}{6pt}\color{mgGeo}}
+\newcommand{\topic}[1]{\par\medskip\noindent{\sffamily\bfseries\color{mgPrimary}#1}\quad\ignorespaces}
+\begin{document}
+\input{content}
+\ifdefstring{\BookEdition}{teacher}{\input{teacher}}{}
+\ifdefstring{\BookEdition}{student}{}{\input{solutions}}
+\end{document}

@@ -1,0 +1,29 @@
+{
+  "default_mode": "mode_a",
+  "mode_a": {
+    "paper": "#FFFFFF",
+    "primary": "#1B365D",
+    "geo": "#000000",
+    "auxred": "#C0392B",
+    "hlblue": "#2980B9",
+    "hlorange": "#D97719",
+    "hlgreen": "#278658",
+    "shadegray": "#5A5F69",
+    "gridgray": "#DDDDDD",
+    "guide": "#5A5F69",
+    "fill_soft": "#DDDDDD"
+  },
+  "mode_b": {
+    "paper": "#FFFFFF",
+    "primary": "#000000",
+    "geo": "#000000",
+    "auxred": "#404040",
+    "hlblue": "#000000",
+    "hlorange": "#404040",
+    "hlgreen": "#404040",
+    "shadegray": "#404040",
+    "gridgray": "#D9D9D9",
+    "guide": "#999999",
+    "fill_soft": "#F2F2F2"
+  }
+}

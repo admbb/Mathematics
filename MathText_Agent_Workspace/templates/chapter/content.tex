@@ -1,0 +1,31 @@
+\chapter{数列}
+\section{等比数列的有限求和}
+怎样求出 $1+2+4+8$ 的和？直接相加得到 $15$。如果求和的项数增加到一百，逐项相加就很费力。观察相邻两项，前一项乘以 $2$ 恰好得到后一项。把整个和也乘以 $2$，会发生什么？
+\[
+\begin{alignedat}{5}
+ S&=1+{}&2&+{}&4&+{}&8&\\
+ 2S&= &2&+{}&4&+{}&8&+16 .
+\end{alignedat}
+\]
+上下两行相减，中间三项都抵消了，只剩 $2S-S=16-1$。这个方法的关键在于让两行出现相同的项。
+
+\begin{theorem}\label{thm:sum}
+设等比数列首项为 $a$，公比为 $r$，$n$ 为正整数。其前 $n$ 项和为
+\begin{equation}\label{eq:sum}
+ S_n=\begin{cases}
+ \dfrac{a(1-r^n)}{1-r},& r\ne 1,\\[5pt]
+ na,& r=1.
+ \end{cases}
+\end{equation}
+\end{theorem}
+\begin{proof}
+由 $S_n=\sum_{k=0}^{n-1}ar^k$，得到 $rS_n=\sum_{k=1}^{n}ar^k$。
+两式相减，得 $(1-r)S_n=a-ar^n$。当 $r\ne1$ 时，两边同除以 $1-r$ 即得第一式。当 $r=1$ 时，每项都是 $a$，直接求和得 $na$。
+\end{proof}
+
+\begin{example}
+求 $3-6+12-24+48$ 的值。
+\end{example}
+\topic{分析}相邻两项的比都是 $-2$，符号交替来自负公比。
+\topic{解}由式~\eqref{eq:sum}，得 $S_5=\dfrac{3(1-(-2)^5)}{1-(-2)}=33$。逐项相加也得到 $33$。
+\topic{练习}设 $t$ 为实数，化简 $1+t+t^2+t^3$。为什么要单独考虑 $t=1$？

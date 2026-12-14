@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+fonts/*.otf
+fonts/*.ttf
+fonts/*.ttc
+output/_tmp_html/
+output/*.zip
+.DS_Store

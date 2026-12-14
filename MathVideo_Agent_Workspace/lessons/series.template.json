@@ -1,0 +1,119 @@
+{
+  "project": "math-video-starter",
+  "style_version": "1.5",
+  "palette_mode": "mode_a",
+  "fps": 30,
+  "lessons": [
+    {
+      "lesson_id": "sample_topic",
+      "title": "示例题型：动点轨迹与最值分析",
+      "comparison_title": "多解法脉络对比提炼",
+      "overall_summary": "不同解法本质相通，核心在于将几何约束转化为可精确求极值的数学关系。",
+      "covers": {
+        "title": "示例题型：动点轨迹与最值分析",
+        "title_3x4_lines": [
+          "示例题型：动点轨迹",
+          "与最值分析"
+        ],
+        "subtitle_hint": "已知动点 $P$ 在圆 $O$ 上运动，求目标量最值",
+        "hero_latex": "x^{2} + y^{2} = r^{2}",
+        "bullets_16x9": [
+          "1. 几何构造法：借助圆心距与直角三角形直接锁定极值；",
+          "2. 坐标解析法：建立直角坐标系转化为函数单调性问题。"
+        ],
+        "footer_line": "教材出版级数学教学动画 · 审题脉络与多解法精讲"
+      },
+      "intro": {
+        "video_title": "审题与破题脉络：动点轨迹与最值",
+        "left_title": "动态题意观察",
+        "right_title": "审题与破题脉络",
+        "summary": "先定静量、再观动趋势、最后明确几何与代数两条破题主线。",
+        "scenes": [
+          {
+            "step_label": "1. 提炼基础量",
+            "start": 0.0,
+            "duration": 6.0,
+            "caption": "第一步先锁定定点 $O$ 与定半径 $r=2$，明确动点 $P$ 的运动轨迹。",
+            "formulas": [
+              {
+                "tex": "OP = r = 2",
+                "note": "确定动点 $P$ 落在以 $O$ 为圆心、半径为 $2$ 的定圆上。"
+              }
+            ]
+          },
+          {
+            "step_label": "2. 动态观趋势",
+            "start": 6.0,
+            "duration": 6.0,
+            "caption": "让动点 $P$ 沿圆周连续运动，借助左上角实时读数观察纵坐标 $y_{P}$ 的变化趋势。",
+            "formulas": [
+              {
+                "tex": "y_{P} = 2\\sin\\theta \\in [-2, 2]",
+                "note": "动态扫描直观呈现极值发生的临界角度。"
+              }
+            ]
+          },
+          {
+            "step_label": "3. 多解总脉络",
+            "start": 12.0,
+            "duration": 6.0,
+            "caption": "本篇将分别从纯几何构造与直角坐标解析两条独立主线严谨求解。",
+            "formulas": [
+              {
+                "tex": "\\text{解法一：几何构造} \\quad|\\quad \\text{解法二：解析坐标}",
+                "note": "两套思路严格隔离，最终结论完全一致。"
+              }
+            ]
+          }
+        ]
+      },
+      "methods": [
+        {
+          "method_id": "method_01",
+          "method_index": 1,
+          "method_name": "纯几何构造法",
+          "transition_hint": "从圆的几何性质出发，构造垂线 $PH\\perp x$ 轴直击极值",
+          "video_title": "解法一：纯几何构造法",
+          "left_title": "纯几何构造图",
+          "right_title": "脉络推导链",
+          "summary": "借助垂线段与半径不等式 $PH\\le OP$，零计算锁定几何最值。",
+          "conclusion_latex": "(y_{P})_{\\max} = 2,\\quad (y_{P})_{\\min} = -2",
+          "scenes": [
+            {
+              "step_label": "1. 作垂线构造",
+              "start": 0.0,
+              "duration": 6.0,
+              "caption": "过动点 $P$ 作 $PH\\perp x$ 轴于点 $H$，构建直角三角形 $\\triangle OHP$。",
+              "formulas": [
+                {
+                  "tex": "\\text{在 } \\mathrm{Rt}\\triangle OHP \\text{ 中，} PH \\le OP",
+                  "note": "直角边恒不超过斜边，当且仅当 $H$ 与 $O$ 重合时取等。"
+                }
+              ]
+            },
+            {
+              "step_label": "2. 锁定最值",
+              "start": 6.0,
+              "duration": 6.0,
+              "caption": "由 $OP=2$ 得 $|y_{P}|=PH\\le 2$，在正负 $y$ 轴交点处严格取等。",
+              "formulas": [
+                {
+                  "tex": "|y_{P}| = PH \\le 2 \\implies -2 \\le y_{P} \\le 2",
+                  "note": "等号在 $P(0,2)$ 与 $P(0,-2)$ 处成立，证明闭环。"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "overall_comparison": [
+        {
+          "method_name": "解法一：纯几何构造法",
+          "entry_point": "构造垂线段 $PH$",
+          "key_tool": "直角三角形斜边大于直角边",
+          "best_for": "圆上动点到定直线距离最值"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+# Local credentials and environments
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+
+# TeX and render intermediates
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.xdv
+MathSketch_Agent_Workspace/output/
+MathVideo_Agent_Workspace/output/*
+!MathVideo_Agent_Workspace/output/.gitkeep

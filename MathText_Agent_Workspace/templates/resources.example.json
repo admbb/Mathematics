@@ -1,0 +1,53 @@
+{
+  "content_id": "TXT-03-02-001",
+  "revision": 1,
+  "source_anchor": "TXT-03-02-001#proof",
+  "title": "错位相减：等比求和",
+  "prerequisites": [
+    "分配律",
+    "同类项合并",
+    "整数指数幂"
+  ],
+  "conditions": [
+    "a、r 为实数，n 为正整数",
+    "首项为 a，后项由前项乘 r 得到"
+  ],
+  "symbols": {
+    "a": "首项",
+    "r": "相邻项的乘数",
+    "n": "项数",
+    "S_n": "前 n 项和"
+  },
+  "proof_steps": [
+    "写出 S_n，首项为 a，末项为 ar^{n-1}。当 n=1 时直接取 S_1=a。",
+    "把各项乘 r，得到 rS_n。按 r 的幂次对齐两行。",
+    "两行相减，中间项抵消，得到 (1-r)S_n=a-ar^n。",
+    "若 r\\ne1，两边除以 1-r。若 r=1，直接相加 n 个 a。"
+  ],
+  "target_latex": "S_n=\\begin{cases}\\dfrac{a(1-r^n)}{1-r},&r\\ne1,\\\\na,&r=1.\\end{cases}",
+  "resources": [
+    {
+      "resource_id": "FIG-03-02-001",
+      "agent": "MathSketch",
+      "version": "5.1",
+      "template": "A",
+      "palette": "color",
+      "layout": "以 n=4 展示按幂次对齐的两行，标出相消项和首尾余项，再给一般式和分支条件。",
+      "takeaway": "相邻项之间有固定的乘法关系，整体乘同一个数就能让中间项相消。",
+      "status": "planned"
+    },
+    {
+      "resource_id": "VID-03-02-001",
+      "agent": "MathVideo",
+      "version": "1.5",
+      "palette_mode": "mode_a",
+      "storyboard": [
+        "固定原和，复制到第二行",
+        "第二行各项乘 r 后移至同幂列",
+        "逐列相减，保留 a 与负的末项",
+        "先判断能否相除，再分别显示两种结果"
+      ],
+      "status": "planned"
+    }
+  ]
+}
