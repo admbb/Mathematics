@@ -2,7 +2,9 @@
 
 本地工作区遵循[统一生产规范](../数学教材统一生产规范.md)。从 [双版模板](templates/new_lecture_starter/source/) 起稿，student.tex 与 teacher.tex 默认均为 theme=color，灰度打印时两份均设为 theme=print。共享基础色由 tex_core/styles/mgpalette.tex 提供，独立打包时需保留。几何脚本的 --styles-dir 使用 tex_core/styles，默认读取 engine/palette.json。
 
-> **GitHub 标准仓库**：`https://github.com/admbb/math-agent-workspace`
+## Gemini 任务模式
+
+将[完整提示词](prompts/讲义与试卷重构_Gemini任务模式_V2.0_统一规范V1.3_完整版.txt)和待重构的原稿一起交给 Gemini。允许联网时，可直接从[本工作区](https://github.com/admbb/Mathematics/tree/main/math-agent-workspace)获取模板与引擎。离线时另附工作区 ZIP。默认交付教师版、学生版、完整工程和单题卡片。
 
 本工作区是一套**开箱即用、可完全复现**的数学教研排版与语义绘图工程套件（V2.0），融合了 **BHCexam 单源双版架构**、**`tex_core/` v1.1 题解强视觉分层样式**、**GeoGebra + TikZ 语义分步图流水线** 以及 **300 DPI「一题一图」单题卡片自动导出引擎**。
 
