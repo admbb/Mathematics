@@ -4,7 +4,11 @@
 
 ## Gemini 任务模式
 
-将[完整提示词](prompts/讲义与试卷重构_Gemini任务模式_V2.0_统一规范V1.3_完整版.txt)和待重构的原稿一起交给 Gemini。允许联网时，可直接从[本工作区](https://github.com/admbb/Mathematics/tree/main/math-agent-workspace)获取模板与引擎。离线时另附工作区 ZIP。默认交付教师版、学生版、完整工程和单题卡片。
+将[完整提示词](prompts/讲义与试卷重构_Gemini任务模式_V2.0_统一规范V1.3_完整版.txt)和待重构的原稿一起交给 Gemini。允许联网时，可直接从[本工作区](https://github.com/admbb/Mathematics/tree/main/math-agent-workspace)获取模板与引擎。离线时另附工作区 ZIP。Gemini 最终只返回一个教师留存 ZIP，一次解压即可取得双版 PDF、可编辑工程、逐题 PNG 和清单。向学生分发时仅取学生版和无答案卡片。
+
+下文的四件套是中间产物。运行完 package_release.py 后，用同一个标题执行以下命令。多份原稿共用一个发布目录，按顺序重复传入 --title，文件名前缀须唯一。输出文件已存在时请使用新的版本名。
+
+    python3 engine/bundle_release.py --dir release_out --title "第27讲" --out "第27讲_全部成果.zip"
 
 本工作区是一套**开箱即用、可完全复现**的数学教研排版与语义绘图工程套件（V2.0），融合了 **BHCexam 单源双版架构**、**`tex_core/` v1.1 题解强视觉分层样式**、**GeoGebra + TikZ 语义分步图流水线** 以及 **300 DPI「一题一图」单题卡片自动导出引擎**。
 
