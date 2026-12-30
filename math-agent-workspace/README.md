@@ -2,6 +2,19 @@
 
 本地工作区遵循[统一生产规范](../数学教材统一生产规范.md)。从 [双版模板](templates/new_lecture_starter/source/) 起稿，student.tex 与 teacher.tex 默认均为 theme=color，灰度打印时两份均设为 theme=print。共享基础色由 tex_core/styles/mgpalette.tex 提供，独立打包时需保留。几何脚本的 --styles-dir 使用 tex_core/styles，默认读取 engine/palette.json。
 
+## 正式试卷与批量发布
+
+按 [执行规则](AGENTS.md#批量重构执行规则) 选择纸张、图源、解析和题卡。安装 SymPy、NumPy、Pillow、LuaLaTeX、指定 Noto CJK 字体与 Poppler。以下示例使用新目录。
+
+    mkdir -p work
+    cp -r templates/new_exam_starter work/demo
+    python3 work/demo/build_figures.py
+    python3 engine/audit_build.py --lecture-dir work/demo --name exam --verify
+    python3 engine/package_release.py --lecture-dir work/demo --lecture-name exam --title 随堂测验 --cards-edition both --cards-bg transparent
+    python3 engine/bundle_release.py --title 随堂测验 --out 随堂测验_全部成果.zip
+
+审计自动执行项目根目录的 verify_math.py，--verify 要求该文件存在。只在信任的工作副本执行。旧工程发布前需重跑审计以生成新报告。省略题卡参数时保持白底学生卡。
+
 ## Gemini 任务模式
 
 将[完整提示词](prompts/讲义与试卷重构_Gemini任务模式_V2.0_统一规范V1.3_完整版.txt)和待重构的原稿一起交给 Gemini。允许联网时，可直接从[本工作区](https://github.com/admbb/Mathematics/tree/main/math-agent-workspace)获取模板与引擎。离线时另附工作区 ZIP。Gemini 最终只返回一个教师留存 ZIP，一次解压即可取得双版 PDF、可编辑工程、逐题 PNG 和清单。向学生分发时仅取学生版和无答案卡片。

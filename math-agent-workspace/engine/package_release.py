@@ -15,6 +15,7 @@
     --out-dir release_out
 """
 import argparse
+import json
 import shutil
 import sys
 import zipfile
@@ -26,7 +27,7 @@ if str(WORKSPACE_ROOT / "engine") not in sys.path:
 
 from export_problem_cards import export_problem_cards
 
-SKIP_EXTS = {".aux", ".out", ".toc", ".fls", ".fdb_latexmk", ".synctex.gz"}
+SKIP_EXTS = {".aux", ".out", ".toc", ".pages", ".fls", ".fdb_latexmk", ".synctex.gz"}
 SKIP_DIRS = {"previews", "__pycache__"}
 
 
@@ -40,12 +41,22 @@ def main():
     parser.add_argument("--out-dir", default="release_out", help="Output directory for deliverables")
     parser.add_argument("--dpi", type=int, default=300, help="DPI for 一题一图 PNG cards (default: 300)")
     parser.add_argument("--skip-cards", action="store_true", help="Skip exporting <title>_一题一图.zip")
+    parser.add_argument("--cards-edition", choices=["student", "both"], default="student")
+    parser.add_argument("--cards-bg", choices=["white", "transparent"], default="white")
     args = parser.parse_args()
 
     lec_dir = Path(args.lecture_dir).resolve()
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    from audit_build import fingerprint
+    report_path = lec_dir / "audit" / "report.json"
+    if not report_path.exists():
+        raise SystemExit("Run audit_build.py before release")
+    report = json.loads(report_path.read_text("utf8"))
+    if (not all(report[ed]["ok"] for ed in ("student", "teacher"))
+            or report.get("fingerprint") != fingerprint(lec_dir, args.lecture_name)):
+        raise SystemExit("Audit failed or out of date. Re-run audit_build.py")
     st_pdf = lec_dir / "pdf" / f"{args.lecture_name}_student.pdf"
     te_pdf = lec_dir / "pdf" / f"{args.lecture_name}_teacher.pdf"
     assert st_pdf.exists(), f"Missing {st_pdf}"
@@ -69,10 +80,13 @@ def main():
             if not p.is_file():
                 continue
             rel = p.relative_to(lec_dir)
+            if "previews" in rel.parts and p.name.startswith("preview_grid") and p.suffix == ".png":
+                zf.write(p, Path("math-project") / args.lecture_name / rel)
+                continue
             if any(part in SKIP_DIRS for part in rel.parts) or p.suffix in SKIP_EXTS:
                 continue
             if rel.parts[:1] == ("source",) and (
-                p.suffix in {".pdf", ".log"} or p.name.startswith("cards_student")
+                p.suffix in {".pdf", ".log"} or p.name.startswith(("cards_student", "cards_teacher"))
             ):
                 continue
             zf.write(p, Path("math-project") / args.lecture_name / rel)
@@ -85,6 +99,7 @@ def main():
             title=args.title,
             out_dir=out_dir,
             dpi=args.dpi,
+            cards_edition=args.cards_edition, cards_bg=args.cards_bg,
         )
 
     print("Release created (4-file turnkey bundle):")

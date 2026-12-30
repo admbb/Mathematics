@@ -5,6 +5,7 @@
   python3 engine/audit_build.py --lecture-dir examples/lecture26_complete --name lecture26
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -12,12 +13,72 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageDraw
 import numpy as np
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 CLASSES_DIR = WORKSPACE_ROOT / "tex_core" / "classes"
 STYLES_DIR = WORKSPACE_ROOT / "tex_core" / "styles"
+
+
+def fingerprint(root, name):
+    digest = hashlib.sha256()
+    paths = [root / "verify_math.py", root / "build_figures.py"]
+    paths += [root / "pdf" / f"{name}_{ed}.pdf" for ed in ("student", "teacher")]
+    for folder in (root / "source", root / "figures", WORKSPACE_ROOT / "tex_core"):
+        paths.extend(sorted(p for p in folder.rglob("*") if p.is_file()
+                            and p.suffix in {".tex", ".sty", ".cls", ".tikz", ".png", ".jpg", ".ggb"}
+                            and not p.name.startswith(("cards_student.", "cards_teacher."))))
+    for path in paths:
+        if path.is_file():
+            digest.update(path.name.encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def preflight(root, required):
+    issues = []
+    for folder in ("source", "figures"):
+        for path in (root / folder).rglob("*"):
+            if path.suffix not in {".tex", ".tikz", ".sty"} or path.name.startswith("cards_"):
+                continue
+            for number, line in enumerate(path.read_text("utf8").splitlines(), 1):
+                code = re.split(r"(?<!\\)%", line)[0]
+                for token in re.findall(r"\\setminus\b|[➀-➉]", code):
+                    fix = r"\backslash" if token.startswith("\\") else chr(ord(token)-ord("➀")+ord("①"))
+                    issues.append(f"{path}:{number}: {token} -> {fix}")
+    if issues:
+        raise SystemExit("\n".join(issues))
+    script = root / "verify_math.py"
+    if required or script.exists():
+        if not script.is_file():
+            raise SystemExit(f"Missing {script}")
+        result = subprocess.run([sys.executable, "-u", str(script)], cwd=root,
+                                env={**os.environ, "PYTHONOPTIMIZE": "0", "PYTHONUTF8": "1"},
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        (root / "audit" / "verify_math.log").write_bytes(result.stdout)
+        print(result.stdout.decode("utf8", "replace"))
+        if result.returncode:
+            raise SystemExit("Math verification failed")
+
+
+def contact_sheets(pages, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("preview_grid*.png"):
+        if re.fullmatch(r"preview_grid(?:_\d+)?\.png", old.name):
+            old.unlink()
+    for start in range(0, len(pages), 12):
+        part = pages[start:start + 12]
+        sheet = Image.new("RGB", (4*410, ((len(part)+3)//4)*580), "#dddddd")
+        draw = ImageDraw.Draw(sheet)
+        for i, path in enumerate(part):
+            with Image.open(path) as page:
+                page.thumbnail((400, 550))
+                x, y = i % 4 * 410, i // 4 * 580
+                sheet.paste(page, (x+5, y+5))
+                draw.text((x+5, y+557), f"Page {start+i+1}", fill="black")
+        suffix = f"_{start//12+1}" if start else ""
+        sheet.save(folder / f"preview_grid{suffix}.png")
 
 
 def run_lualatex(src_dir: Path, pdf_dir: Path, audit_dir: Path, prev_dir: Path, tex_name: str, jobname: str) -> dict:
@@ -32,7 +93,7 @@ def run_lualatex(src_dir: Path, pdf_dir: Path, audit_dir: Path, prev_dir: Path, 
     ]
     logs = []
     for p in (1, 2):
-        res = subprocess.run(cmd, cwd=src_dir, env=env, capture_output=True, text=True)
+        res = subprocess.run(cmd, cwd=src_dir, env=env, capture_output=True, text=True, encoding="utf8", errors="replace")
         logs.append(f"=== {jobname} pass {p} (rc={res.returncode}) ===\n" + res.stdout + res.stderr)
         if res.returncode != 0:
             (audit_dir / f"{jobname}_fail.log").write_text("\n".join(logs), encoding="utf-8")
@@ -44,19 +105,20 @@ def run_lualatex(src_dir: Path, pdf_dir: Path, audit_dir: Path, prev_dir: Path, 
     pdf_dst = pdf_dir / f"{jobname}.pdf"
     shutil.copy2(pdf_src, pdf_dst)
 
-    pass2_log = logs[-1]
+    pass2_log = (src_dir / f"{jobname}.log").read_text("utf8", errors="replace")
+    warnings = re.findall(r"^.*(?:Warning:|Underfull ).*$", pass2_log, re.M)
     overfull_h = re.findall(r"Overfull \\hbox.*", pass2_log)
     overfull_v = re.findall(r"Overfull \\vbox.*", pass2_log)
     undef_ref = re.findall(r"LaTeX Warning: Reference .* undefined", pass2_log)
     missing_char = re.findall(r"Missing character:.*", pass2_log)
     unused_opt = re.findall(r"LaTeX Warning: Unused global option.*", pass2_log)
 
-    fonts_res = subprocess.run(["pdffonts", str(pdf_dst)], capture_output=True, text=True)
+    fonts_res = subprocess.run(["pdffonts", str(pdf_dst)], capture_output=True, text=True, encoding="utf8", errors="replace")
     font_lines = [ln for ln in fonts_res.stdout.splitlines()[2:] if ln.strip()]
-    all_embedded = True
+    all_embedded = bool(font_lines) and fonts_res.returncode == 0
     for ln in font_lines:
         parts = ln.split()
-        if "no" in parts[-5:-2]:
+        if parts[-5] != "yes":
             all_embedded = False
 
     out_prefix = prev_dir / jobname
@@ -65,6 +127,7 @@ def run_lualatex(src_dir: Path, pdf_dir: Path, audit_dir: Path, prev_dir: Path, 
     subprocess.run(["pdftoppm", "-png", "-r", "140", str(pdf_dst), str(out_prefix)], check=True)
     pngs = sorted(prev_dir.glob(f"{jobname}-*.png"))
 
+    contact_sheets(pngs, prev_dir / jobname)
     max_chroma = 0.0
     for png in pngs:
         arr = np.asarray(Image.open(png).convert("RGB"), dtype=np.float32)
@@ -72,10 +135,17 @@ def run_lualatex(src_dir: Path, pdf_dir: Path, audit_dir: Path, prev_dir: Path, 
         if chroma > max_chroma:
             max_chroma = chroma
 
+    ok = bool(pngs and all_embedded and not (warnings or overfull_h or overfull_v or missing_char))
+    fail = audit_dir / f"{jobname}_fail.log"
+    if ok:
+        fail.unlink(missing_ok=True)
+    else:
+        fail.write_text(pass2_log, encoding="utf8")
     return {
-        "ok": True,
+        "ok": ok,
+        "warnings": warnings,
         "rc": 0,
-        "pdf": str(pdf_dst),
+        "pdf": "pdf/" + pdf_dst.name,
         "pages": len(pngs),
         "overfull_hbox_count": len(overfull_h),
         "overfull_hbox_samples": overfull_h[:5],
@@ -94,6 +164,7 @@ def main():
     parser = argparse.ArgumentParser(description="Compile & audit Student/Teacher math lecture PDFs.")
     parser.add_argument("--lecture-dir", required=True, help="Path to lecture directory containing source/")
     parser.add_argument("--name", default="lecture", help="Base jobname prefix (e.g. lecture26)")
+    parser.add_argument("--verify", action="store_true", help="Require verify_math.py")
     args = parser.parse_args()
 
     lec_dir = Path(args.lecture_dir).resolve()
@@ -104,6 +175,8 @@ def main():
     for d in (pdf_dir, audit_dir, prev_dir):
         d.mkdir(parents=True, exist_ok=True)
 
+    (audit_dir / "report.json").unlink(missing_ok=True)
+    preflight(lec_dir, args.verify)
     st = run_lualatex(src_dir, pdf_dir, audit_dir, prev_dir, "student.tex", f"{args.name}_student")
     te = run_lualatex(src_dir, pdf_dir, audit_dir, prev_dir, "teacher.tex", f"{args.name}_teacher")
 
@@ -111,6 +184,8 @@ def main():
     (audit_dir / "compile.log").write_text(compile_log, encoding="utf-8")
 
     report = {
+        "fingerprint": fingerprint(lec_dir, args.name),
+        "verified": (lec_dir / "verify_math.py").is_file(),
         "student": {k: v for k, v in st.items() if k != "log"},
         "teacher": {k: v for k, v in te.items() if k != "log"},
     }

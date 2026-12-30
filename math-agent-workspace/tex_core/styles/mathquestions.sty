@@ -58,17 +58,23 @@
 }
 
 % 大题分组（支持试卷模式自动分值）
-\NewDocumentCommand{\questiongroup}{m m}{%
-  \stepcounter{mathGroup}%
+\NewDocumentCommand{\questiongroup}{s m m}{%
+  \IfBooleanF{#1}{\stepcounter{mathGroup}}%
   \par\vspace{10pt}%
   \mathneedspace{5\baselineskip}%
-  \noindent{\normalsize\bfseries\sffamily\color{mgPrimary}\mathzhnum{mathGroup}、#1}%
-  \if\relax\detokenize{#2}\relax\else
-    \quad{\small\color{mgShadeGray}#2}%
+  \noindent{\normalsize\bfseries\sffamily\color{mgPrimary}\IfBooleanF{#1}{\mathzhnum{mathGroup}、}#2}%
+  \if\relax\detokenize{#3}\relax\else
+    \quad{\small\color{mgShadeGray}#3}%
   \fi
   \par\nopagebreak\vspace{4pt}%
 }
 
+
+\NewDocumentCommand{\kh}{m}{\mbox{（\makebox[2em][c]{\ifmath@teacher{\color{mgPrimary}\bfseries #1}\fi}）}}
+\NewDocumentCommand{\score}{m}{\mbox{\small（#1分）}}
+\NewDocumentCommand{\erratum}{m}{\ifmath@teacher\par{\small\color{mgPrimary}【原卷勘误】#1\par}\fi}
+\providecommand{\arc}[1]{\ensuremath{\overset{\frown}{#1}}}
+\providecommand{\para}{\ensuremath{\mathord{\tikz[baseline=0pt,x=1em,y=1em]{\draw[line join=round] (0,0)--(.65,0)--(.9,.55)--(.25,.55)--cycle;}}}}
 % 例题标题（深蓝实心徽章 + 轻量模型副标，与下方解析区一目了然区分）
 \NewDocumentCommand{\exampletitle}{m o}{%
   \stepcounter{mathExample}%

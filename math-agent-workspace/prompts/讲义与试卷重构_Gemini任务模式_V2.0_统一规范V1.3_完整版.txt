@@ -310,6 +310,21 @@ python3 engine/mathgeo_pipeline.py --input-dir work/lecture_slug/problems/pid --
 ---
 
 
+## 批量重构执行规则
+
+> 按 math-agent-workspace 重构，试卷 A4 单栏，保留原题号，压轴题附边界预警，标准四件套合成一个 ZIP。
+
+- 先复制模板，再在副本内验算。讲义沿用 new_lecture_starter，试卷用 templates/new_exam_starter。双入口共用 source/content.tex，保留卷名、题号、分值、条件、图与小问。核对分值之和与满分。表述有唯一修法时学生版严谨订正，教师版用 \erratum{原文……，据……改为……}；影响题意且无法确定时列疑点，禁止擅自补条件。
+- 基础题写简明推导。中高档题依次写「模型识别与破局思路」「零跳步规范解答」「易错点与边界预警」。开放题写「评分维度＋示范要点」，区分原评分标准与建议。教师专用内容放在 solution 或 teacheronly 内。
+- 对每题编写 verify_math.py 检查，按题号输出。范围、最值、动点轨迹必须同时用 SymPy 解析与 NumPy 独立网格扫描。列出原始约束、退化点、分支、端点开闭、切线可达性、极限与等号成立条件。检查圆弧与整圆的区别、视角所在侧和扇形内点限制。扫描只用于反查，不能替代证明。双轨不一致须退出非零。程序只能核查脚本是否成功，须人工核实覆盖范围。
+- 常规试卷静图运行项目内 build_figures.py，以解析坐标生成 TikZ，保留图源。动态专题、需拖动的压轴题走下文 GeoGebra 路线。图按成品比例检查 0.25 cm 点距预警，优先移位或放大。密集点自动加 mgLabelHalo，锐角标签在语义配置设 halo 为 true，仍须放大复查线段与角标。
+- 每题单独一行写 % ---------- A1 ----------，自定义题头亦可。标记之间为一道题，分组另起一行。正文用 \examinfo{90}{100} 设置分钟与满分，在 \makemathtitle 前调用。用 \score{5}、\kh{B}、\questiongroup*{A 组题}{基础题}、$\arc{AB}$、$\para ABCD$。选择题无需留解答区时使用 \begin{solution}[0pt]。
+- 两入口同步设 mode=lecture 或 exam，layout=a4 单栏、8k2col 横向 390×270 mm、a3two 横向 420×297 mm。印卷先核对学校纸规。不同版式使用独立工作目录。默认彩色，theme=print 切换灰度。
+- 先看 previews/<任务名>_student 和 _teacher 下的 preview_grid*.png，再逐页查原图。每张拼版最多 12 页。核对答案显隐、行尾、分母、跨栏和图注。修订后重新审计。
+- 默认白底学生卡。可向发布或切图脚本传 --cards-edition both --cards-bg transparent。双版分 student、teacher 目录，透明模式将白色转透明，检查深色背景对比。总包仅供教师，分发前隔离教师卡和工程。Gemini 或指定单包时用 engine/bundle_release.py 合并四项，只交付一个 ZIP。
+
+以上规则优先于前文旧示例中逐题强制生成 GGB 的要求。正式审计命令追加 --verify。
+
 ## 七、Gemini 任务模式的执行与交付细则
 
 ### 7.1 讲义与试卷分别处理
@@ -354,7 +369,7 @@ python3 engine/mathgeo_pipeline.py --input-dir work/lecture_slug/problems/pid --
 ### 7.3 质量证据与返工
 
 1. 逐题记录题设来源、数学判断与验证依据。若原题缺条件、答案不唯一或解答与题目不符，明确区分原稿问题与重构过程中引入的错误。
-2. 检查 geometry.ggb 是否为真实 GeoGebra 工程，能读出 geogebra.xml 中的构造对象和必要依赖。检查视窗是否覆盖目标图形、主要对象是否可见。条件允许时在 GeoGebra 中实际打开并检验拖动后的关系。ZIP 解包、XML 解析、几何关系复算与实际软件打开分别记录。未在软件中打开时不要声称已验证可视显示或拖动。
+2. 对动态题检查 geometry.ggb 是否为真实 GeoGebra 工程，能读出 geogebra.xml 中的构造对象和必要依赖。检查视窗是否覆盖目标图形、主要对象是否可见。条件允许时在 GeoGebra 中实际打开并检验拖动后的关系。ZIP 解包、XML 解析、几何关系复算与实际软件打开分别记录。未在软件中打开时不要声称已验证可视显示或拖动。
 3. 检查 audit/report.json、最后一遍编译日志、pdffonts 的 emb 列及实际生成的 PDF。确认交叉引用与总页码稳定。不能只看程序退出码或 ok 标志就宣称无警告。出现异常时保留证据并定位原因。
 4. 分别按学生与教师 PDF 的最终页码顺序检查全部页面。长题、最高分式、双行选项、跨页表格、题图并排位置和页尾图廊需局部放大。图廊放不下时拆成相关小组，保持每幅图和图注同页。教师分析区不能覆盖下一题。学生留白合理，不允许无故整页空白。
 5. 在 audit/visual_review.md 或等效记录中逐项填写版本、页码或 PNG 文件、题号、检查内容、结果和修正证据。区分 PASS、FAIL、NOT_CHECKED、N/A。原样例的截图与检查报告不得挪作当前证据。修订后重新检查受影响的两版页面、题卡和图源。分页变化后同步更新台账。

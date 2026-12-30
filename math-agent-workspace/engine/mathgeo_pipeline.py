@@ -364,6 +364,12 @@ def write_and_verify_ggb(ggb_path: Path, xml_str: str, spec: dict[str, Any]) -> 
 
 
 # ==================== 3. 统一 TikZ 代码生成器（单源多步 + 四模式） ====================
+if __package__:
+    from .figure_checks import warn_close_points
+else:
+    from figure_checks import warn_close_points
+
+
 def emit_tikz_body(
     spec: dict[str, Any],
     solved: dict[str, Any],
@@ -383,6 +389,8 @@ def emit_tikz_body(
         f"  \\useasboundingbox ({c['xmin']},{c['ymin']}) rectangle ({c['xmax']},{c['ymax']});",
     ]
 
+    dense = warn_close_points({k: v["coords"] for k, v in solved.items()
+                               if v["type"] == "point"}, c["scale"])
     # 统一坐标定义（全步骤一致）
     for name, info in solved.items():
         if info["type"] == "point":
@@ -441,7 +449,9 @@ def emit_tikz_body(
     # L70annotation：点名与长度/结论标注
     for pt in step_cfg.get("points", []):
         if pt in labels:
-            lb = labels[pt]
+            lb = dict(labels[pt])
+            if lb.get("halo", pt in dense):
+                lb["pos"] += ",mgLabelHalo"
             lines.append(f"  \\mgPoint[{lb['pos']}]{{{pt}}}{{{lb['text']}}}")
 
     if step_cfg.get("annotations"):

@@ -187,4 +187,20 @@
   \vspace{5pt}%
 }{}
 
+
+\newcommand{\examinfo}[2]{\gdef\mgduration{#1}\gdef\mgfull{#2}}
+\examinfo{\underline{\hspace{2em}}}{\underline{\hspace{2em}}}
+\ifdefstring{\MATHEXAM@mode}{exam}{%
+  \geometry{left=14mm,right=14mm,top=16mm,bottom=15mm}
+  \setlength{\parskip}{1pt plus 1pt}
+  \linespread{1.16}\selectfont
+  \let\mgoldtitle\makemathtitle
+  \renewcommand{\makemathtitle}{%
+    \mgoldtitle
+    \noindent\small 姓名\underline{\hspace{5em}}\hfill 班级\underline{\hspace{4em}}\hfill
+    日期\underline{\hspace{6em}}\hfill 得分\underline{\hspace{3em}}\par
+    \noindent 考试时间\ \mgduration\ 分钟\qquad 满分\ \mgfull\ 分\par\medskip\normalsize}%
+}{}
+\ifdefstring{\MATHEXAM@layout}{8k2col}{\geometry{papersize={390mm,270mm},columnsep=12mm}}{}
+\ifdefstring{\MATHEXAM@layout}{a3two}{\geometry{papersize={420mm,297mm},columnsep=12mm}}{}
 \endinput

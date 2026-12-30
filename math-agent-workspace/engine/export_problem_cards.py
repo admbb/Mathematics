@@ -115,9 +115,11 @@ def extract_problems(content_text: str) -> Tuple[List[str], List[Tuple[str, str]
 
     def flush():
         nonlocal cur_label, cur_lines
-        if cur_lines:
+        if cur_label or cur_lines:
             body = clean_problem_body("\n".join(cur_lines))
-            if body and (EX_TITLE_RE.search(body) or EXERCISE_TITLE_RE.search(body)):
+            if cur_label and not body:
+                raise ValueError(f"Empty problem marker: {cur_label}")
+            if body and (cur_label or EX_TITLE_RE.search(body) or EXERCISE_TITLE_RE.search(body)):
                 label = sanitize_filename(cur_label) if cur_label else infer_label_from_block(body, len(problems) + 1)
                 problems.append((label, body))
         cur_label = None
@@ -147,7 +149,7 @@ def extract_problems(content_text: str) -> Tuple[List[str], List[Tuple[str, str]
         if is_problem_start_without_marker(lines, i):
             # If cur_lines already has a problem title, start a new problem!
             joined_cur = "\n".join(cur_lines)
-            if cur_lines and (EX_TITLE_RE.search(joined_cur) or EXERCISE_TITLE_RE.search(joined_cur)):
+            if cur_label is None and cur_lines and (EX_TITLE_RE.search(joined_cur) or EXERCISE_TITLE_RE.search(joined_cur)):
                 flush()
                 seen_first_problem = True
             elif not cur_lines and cur_label is None:
@@ -182,11 +184,12 @@ def build_cards_tex(
     problems: List[Tuple[str, str]],
     student_preamble: List[str],
     content_macros: List[str],
+    edition="student",
 ) -> str:
     has_booktabs = any("booktabs" in ln for ln in student_preamble)
     has_linespread = any("linespread" in ln for ln in student_preamble)
 
-    parts = [r"\documentclass[edition=student, mode=lecture]{mathexam}"]
+    parts = [r"\documentclass[edition=" + edition + ", mode=lecture]{mathexam}"]
     if not has_booktabs:
         parts.append(r"\usepackage{booktabs}")
     if not has_linespread:
@@ -201,7 +204,8 @@ def build_cards_tex(
     parts.extend([
         r"\pagestyle{empty}",
         r"\geometry{a4paper, left=16mm, right=16mm, top=14mm, bottom=14mm}",
-        r"\RenewDocumentEnvironment{solution}{O{0pt} +b}{}{}",
+        *([r"\RenewDocumentEnvironment{solution}{O{0pt} +b}{}{}"] if edition == "student" else []),
+        r"\newwrite\cardmap\immediate\openout\cardmap=\jobname.pages",
         "",
         r"\begin{document}",
     ])
@@ -211,7 +215,7 @@ def build_cards_tex(
         parts.append(f"% === Card {idx}: {fname} ===")
         parts.append(r"\makeatletter\global\mg@firstprobtrue\makeatother")
         parts.append(body)
-        parts.append(r"\clearpage")
+        parts.append(r"\clearpage\immediate\write\cardmap{\number\numexpr\value{page}-1\relax}")
         parts.append("")
 
     parts.append(r"\end{document}")
@@ -253,17 +257,32 @@ def crop_cards_uniform_width(raw_pngs: List[Path], out_pngs: List[Path], dpi: in
         cropped.save(dst, "PNG", dpi=(dpi, dpi))
 
 
-def export_problem_cards(
+def export_problem_cards(lecture_dir, title, out_dir, dpi=300, keep_temp=False,
+                         cards_edition="student", cards_bg="white"):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / f"{title}_一题一图.zip"
+    editions = ["student", "teacher"] if cards_edition == "both" else ["student"]
+    count = 0
+    with tempfile.TemporaryDirectory(dir=out_dir) as tmp:
+        archive = Path(tmp) / "result.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+            for ed in editions:
+                sub = ed if len(editions) > 1 else ""
+                count += render_cards(lecture_dir, title, out_dir, dpi, keep_temp, ed, cards_bg, zf, sub)
+        archive.replace(target)
+    return target, count
+
+
+def render_cards(
     lecture_dir: Path,
     title: str,
     out_dir: Path,
-    dpi: int = 300,
-    keep_temp: bool = False,
-) -> Tuple[Path, int]:
+    dpi, keep_temp, edition, bg, zf, sub,
+) -> int:
     lec_dir = lecture_dir.resolve()
     src_dir = lec_dir / "source"
     content_tex = src_dir / "content.tex"
-    student_tex = src_dir / "student.tex"
+    student_tex = src_dir / f"{edition}.tex"
     if not content_tex.exists():
         raise FileNotFoundError(f"Missing {content_tex}")
 
@@ -273,9 +292,12 @@ def export_problem_cards(
         raise RuntimeError(f"No problems detected in {content_tex}")
 
     student_preamble = extract_student_preamble(student_tex)
-    cards_tex_str = build_cards_tex(problems, student_preamble, content_macros)
+    theme = re.search(r"theme\s*=\s*(print|color)", student_tex.read_text("utf8")) if student_tex.exists() else None
+    cards_tex_str = build_cards_tex(problems, student_preamble, content_macros, edition)
 
-    cards_tex_path = src_dir / "cards_student.tex"
+    if theme:
+        cards_tex_str = cards_tex_str.replace("mode=lecture]", f"mode=lecture,theme={theme[1]}]", 1)
+    cards_tex_path = src_dir / f"cards_{edition}.tex"
     cards_tex_path.write_text(cards_tex_str, encoding="utf-8")
 
     env = os.environ.copy()
@@ -283,15 +305,15 @@ def export_problem_cards(
         str(WORKSPACE_ROOT / "tex_core/classes"), str(WORKSPACE_ROOT / "tex_core/styles"),
         env.get("TEXINPUTS", ""), ""))
 
-    cmd = ["lualatex", "-interaction=nonstopmode", "-halt-on-error", "cards_student.tex"]
-    res = subprocess.run(cmd, cwd=src_dir, env=env, capture_output=True, text=True)
-    cards_pdf = src_dir / "cards_student.pdf"
+    cmd = ["lualatex", "-interaction=nonstopmode", "-halt-on-error", f"cards_{edition}.tex"]
+    res = subprocess.run(cmd, cwd=src_dir, env=env, capture_output=True, text=True, encoding="utf8", errors="replace")
+    cards_pdf = src_dir / f"cards_{edition}.pdf"
     if res.returncode != 0 or not cards_pdf.exists():
         tail = "\n".join((res.stdout + "\n" + res.stderr).splitlines()[-35:])
-        raise RuntimeError(f"LuaLaTeX failed compiling cards_student.tex:\n{tail}")
+        raise RuntimeError(f"LuaLaTeX failed compiling cards_{edition}.tex:\n{tail}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = out_dir / f"{title}_一题一图.zip"
+
 
     with tempfile.TemporaryDirectory(prefix="math_cards_") as tmp:
         tmp_path = Path(tmp)
@@ -302,30 +324,42 @@ def export_problem_cards(
             capture_output=True,
         )
         raw_pngs = sorted(tmp_path.glob("raw-*.png"), key=lambda p: int(p.stem.split("-")[-1]))
-        if len(raw_pngs) != len(problems):
-            # Fallback naming if a long problem spilled onto 2 pages
-            out_names = [f"{idx:02d}_card.png" for idx in range(1, len(raw_pngs) + 1)]
-        else:
-            out_names = [f"{idx:02d}_{label}.png" for idx, (label, _) in enumerate(problems, start=1)]
-
-        cropped_dir = tmp_path / "cropped"
-        cropped_dir.mkdir()
-        out_pngs = [cropped_dir / name for name in out_names]
-        crop_cards_uniform_width(raw_pngs, out_pngs, dpi=dpi)
-
-        folder_in_zip = f"{title}_一题一图"
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-            for p in out_pngs:
-                zf.write(p, Path(folder_in_zip) / p.name)
-        card_count = len(out_pngs)
+        ends = [int(n) for n in (src_dir / f"cards_{edition}.pages").read_text().splitlines()]
+        if len(ends) != len(problems) or ends[-1] != len(raw_pngs):
+            raise RuntimeError("Card page mapping mismatch")
+        pages = [tmp_path / f"crop{i}.png" for i in range(len(raw_pngs))]
+        crop_cards_uniform_width(raw_pngs, pages, dpi=dpi)
+        start = 0
+        for idx, ((label, _), end) in enumerate(zip(problems, ends), 1):
+            if end <= start:
+                raise RuntimeError(f"Empty card: {label}")
+            pieces = []
+            for page in pages[start:end]:
+                with Image.open(page) as im:
+                    pieces.append(im.convert("RGB"))
+            card = Image.new("RGB", (max(im.width for im in pieces), sum(im.height for im in pieces)), "white")
+            y = 0
+            for im in pieces:
+                card.paste(im, (0, y))
+                y += im.height
+            if bg == "transparent":
+                import numpy as np
+                rgb = np.asarray(card, dtype=np.float32)
+                alpha = 255 - rgb.min(axis=2, keepdims=True)
+                rgb = 255 - (255 - rgb) * 255 / np.maximum(alpha, 1)
+                card = Image.fromarray(np.concatenate((rgb, alpha), axis=2).clip(0, 255).astype("uint8"))
+            png = tmp_path / f"{idx:02d}_{label}.png"
+            card.save(png, dpi=(dpi, dpi))
+            zf.write(png, Path(f"{title}_一题一图") / sub / png.name)
+            start = end
 
     if not keep_temp:
-        for ext in (".tex", ".pdf", ".aux", ".log", ".out"):
-            f = src_dir / f"cards_student{ext}"
+        for ext in (".tex", ".pdf", ".aux", ".log", ".out", ".pages"):
+            f = src_dir / f"cards_{edition}{ext}"
             if f.exists():
                 f.unlink()
 
-    return zip_path, card_count
+    return len(problems)
 
 
 def main():
@@ -335,6 +369,8 @@ def main():
     parser.add_argument("--out-dir", default="release_out", help="Output directory for <title>_一题一图.zip")
     parser.add_argument("--dpi", type=int, default=300, help="Render DPI (default: 300)")
     parser.add_argument("--keep-temp", action="store_true", help="Keep source/cards_student.* temporary files")
+    parser.add_argument("--cards-edition", choices=["student", "both"], default="student")
+    parser.add_argument("--cards-bg", choices=["white", "transparent"], default="white")
     args = parser.parse_args()
 
     zip_path, count = export_problem_cards(
@@ -342,6 +378,7 @@ def main():
         title=args.title,
         out_dir=Path(args.out_dir),
         dpi=args.dpi,
+        cards_edition=args.cards_edition, cards_bg=args.cards_bg,
         keep_temp=args.keep_temp,
     )
     print(f"Exported {count} problem cards ({args.dpi} DPI) -> {zip_path} ({zip_path.stat().st_size / 1024:.1f} KB)")
