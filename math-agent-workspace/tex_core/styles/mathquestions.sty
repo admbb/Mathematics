@@ -70,6 +70,9 @@
 }
 
 
+% Record physical page at shipout. The marker itself has no printed width.
+\providecommand{\mgpageentry}[2]{}
+\NewDocumentCommand{\problemid}{m}{\leavevmode\write\@auxout{\string\mgpageentry{#1}{\the\ReadonlyShipoutCounter}}}
 \NewDocumentCommand{\kh}{m}{\mbox{（\makebox[2em][c]{\ifmath@teacher{\color{mgPrimary}\bfseries #1}\fi}）}}
 \NewDocumentCommand{\score}{m}{\mbox{\small（#1分）}}
 \NewDocumentCommand{\erratum}{m}{\ifmath@teacher\par{\small\color{mgPrimary}【原卷勘误】#1\par}\fi}

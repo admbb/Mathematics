@@ -23,11 +23,11 @@ STYLES_DIR = WORKSPACE_ROOT / "tex_core" / "styles"
 
 def fingerprint(root, name):
     digest = hashlib.sha256()
-    paths = [root / "verify_math.py", root / "build_figures.py"]
+    paths = [root / "verify_math.py", root / "build_figures.py", root / "student_guard.json", root / "problem_index.csv"]
     paths += [root / "pdf" / f"{name}_{ed}.pdf" for ed in ("student", "teacher")]
-    for folder in (root / "source", root / "figures", WORKSPACE_ROOT / "tex_core"):
+    for folder in (root / "source", root / "problems", root / "figures", WORKSPACE_ROOT / "tex_core"):
         paths.extend(sorted(p for p in folder.rglob("*") if p.is_file()
-                            and p.suffix in {".tex", ".sty", ".cls", ".tikz", ".png", ".jpg", ".ggb"}
+                            and p.suffix in {".tex", ".sty", ".cls", ".tikz", ".png", ".jpg", ".ggb", ".py"}
                             and not p.name.startswith(("cards_student.", "cards_teacher."))))
     for path in paths:
         if path.is_file():
@@ -38,7 +38,7 @@ def fingerprint(root, name):
 
 def preflight(root, required):
     issues = []
-    for folder in ("source", "figures"):
+    for folder in ("source", "problems", "figures"):
         for path in (root / folder).rglob("*"):
             if path.suffix not in {".tex", ".tikz", ".sty"} or path.name.startswith("cards_"):
                 continue
@@ -183,7 +183,17 @@ def main():
     compile_log = st.get("log", "") + "\n\n" + te.get("log", "")
     (audit_dir / "compile.log").write_text(compile_log, encoding="utf-8")
 
+    review = {}
+    if st["ok"] and te["ok"]:
+        from export_problem_cards import load_problems
+        from student_audit import audit
+        _, problems = load_problems(src_dir)
+        review = audit(lec_dir, args.name, [key for key, _ in problems],
+                       {"student": st["pages"], "teacher": te["pages"]})
+        if review["errors"] or (args.verify and review["unresolved_pages"]):
+            st["ok"] = False
     report = {
+        "review": review,
         "fingerprint": fingerprint(lec_dir, args.name),
         "verified": (lec_dir / "verify_math.py").is_file(),
         "student": {k: v for k, v in st.items() if k != "log"},

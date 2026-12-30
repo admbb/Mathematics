@@ -8,6 +8,8 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
 from audit_build import contact_sheets, preflight, fingerprint
 from export_problem_cards import extract_problems
+from student_audit import scan, locate
+from export_problem_cards import load_problems, select_problems
 from figure_checks import warn_close_points
 
 
@@ -55,3 +57,29 @@ class ProductionTests(unittest.TestCase):
     def test_distance(self):
         self.assertEqual(warn_close_points({"A": (0, 0), "B": (.12, 0),
                                             "C": (.245, 0)}, 2), {"A", "B"})
+
+    def test_incremental(self):
+        folder = self.root / "problems"
+        folder.mkdir()
+        self.content.write_text("".join(
+            f"% ---------- {k} ----------\n\\input{{../problems/{k}.tex}}\n"
+            for k in ("B3", "B4")), encoding="utf8")
+        for key in ("B3", "B4"):
+            (folder / f"{key}.tex").write_text(key, encoding="utf8")
+        _, items = load_problems(self.content.parent)
+        self.assertEqual(select_problems(items, "B4"), [("B4", "B4")])
+        self.assertEqual(select_problems(items, "B4,B3"), items)
+        with self.assertRaises(ValueError):
+            select_problems(items, "B7")
+
+    def test_physical_pages(self):
+        self.assertEqual(locate(r"\mgpageentry{A1}{1}\mgpageentry{A2}{2}",
+                                ["", ""], ["A1", "A2"]), [1, 2])
+        self.assertEqual(locate("", ["A1", "A1"], ["A1"]), [None])
+
+    def test_guard(self):
+        cfg = {"answers": {"B3": ["14"]}, "printed_ids": {"B3": "3."}}
+        labels = ["B3", "B4"]
+        self.assertFalse(scan(["3.求114。B4求14"], labels, [1, 1], cfg))
+        self.assertTrue(scan(["3.求14。B4求114"], labels, [1, 1], cfg))
+        self.assertTrue(scan(["故选B"], [], [], {}))

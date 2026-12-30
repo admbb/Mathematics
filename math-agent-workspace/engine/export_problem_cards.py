@@ -257,10 +257,32 @@ def crop_cards_uniform_width(raw_pngs: List[Path], out_pngs: List[Path], dpi: in
         cropped.save(dst, "PNG", dpi=(dpi, dpi))
 
 
+def load_problems(src):
+    """Expand only standalone problem inputs, leaving TikZ and other inputs intact."""
+    def expand(match):
+        path = (src / match[1]).with_suffix(".tex") if not match[1].endswith(".tex") else src / match[1]
+        return path.read_text("utf8").strip() + "\n"
+
+    text = (src / "content.tex").read_text("utf8")
+    text = re.sub(r"(?m)^[ \t]*\\input\{((?:\.\./)?problems/[^{}\n]+)\}[ \t]*(?:%.*)?$", expand, text)
+    return extract_problems(text)
+
+
+def select_problems(problems, only):
+    if not only:
+        return problems
+    wanted = {x.strip() for x in only.split(",")}
+    result = [p for p in problems if p[0] in wanted]
+    if len(result) != len(wanted) or wanted != {p[0] for p in result}:
+        raise ValueError(f"Unknown or ambiguous problem selection: {only}")
+    return result
+
+
 def export_problem_cards(lecture_dir, title, out_dir, dpi=300, keep_temp=False,
-                         cards_edition="student", cards_bg="white"):
+                         cards_edition="student", cards_bg="white", only=None):
     out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / f"{title}_一题一图.zip"
+    suffix = "_审稿_" + sanitize_filename(only) if only else ""
+    target = out_dir / f"{title}_一题一图{suffix}.zip"
     editions = ["student", "teacher"] if cards_edition == "both" else ["student"]
     count = 0
     with tempfile.TemporaryDirectory(dir=out_dir) as tmp:
@@ -268,7 +290,7 @@ def export_problem_cards(lecture_dir, title, out_dir, dpi=300, keep_temp=False,
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
             for ed in editions:
                 sub = ed if len(editions) > 1 else ""
-                count += render_cards(lecture_dir, title, out_dir, dpi, keep_temp, ed, cards_bg, zf, sub)
+                count += render_cards(lecture_dir, title, out_dir, dpi, keep_temp, ed, cards_bg, zf, sub, only)
         archive.replace(target)
     return target, count
 
@@ -277,7 +299,7 @@ def render_cards(
     lecture_dir: Path,
     title: str,
     out_dir: Path,
-    dpi, keep_temp, edition, bg, zf, sub,
+    dpi, keep_temp, edition, bg, zf, sub, only,
 ) -> int:
     lec_dir = lecture_dir.resolve()
     src_dir = lec_dir / "source"
@@ -286,8 +308,8 @@ def render_cards(
     if not content_tex.exists():
         raise FileNotFoundError(f"Missing {content_tex}")
 
-    content_text = content_tex.read_text(encoding="utf-8")
-    content_macros, problems = extract_problems(content_text)
+    content_macros, all_problems = load_problems(src_dir)
+    problems = select_problems(all_problems, only)
     if not problems:
         raise RuntimeError(f"No problems detected in {content_tex}")
 
@@ -348,7 +370,8 @@ def render_cards(
                 alpha = 255 - rgb.min(axis=2, keepdims=True)
                 rgb = 255 - (255 - rgb) * 255 / np.maximum(alpha, 1)
                 card = Image.fromarray(np.concatenate((rgb, alpha), axis=2).clip(0, 255).astype("uint8"))
-            png = tmp_path / f"{idx:02d}_{label}.png"
+            original = all_problems.index(problems[idx-1])+1 if only else idx
+            png = tmp_path / f"{original:02d}_{label}.png"
             card.save(png, dpi=(dpi, dpi))
             zf.write(png, Path(f"{title}_一题一图") / sub / png.name)
             start = end
@@ -371,6 +394,7 @@ def main():
     parser.add_argument("--keep-temp", action="store_true", help="Keep source/cards_student.* temporary files")
     parser.add_argument("--cards-edition", choices=["student", "both"], default="student")
     parser.add_argument("--cards-bg", choices=["white", "transparent"], default="white")
+    parser.add_argument("--only", help="Comma-separated exact labels, e.g. B3,B4")
     args = parser.parse_args()
 
     zip_path, count = export_problem_cards(
@@ -379,7 +403,7 @@ def main():
         out_dir=Path(args.out_dir),
         dpi=args.dpi,
         cards_edition=args.cards_edition, cards_bg=args.cards_bg,
-        keep_temp=args.keep_temp,
+        keep_temp=args.keep_temp, only=args.only,
     )
     print(f"Exported {count} problem cards ({args.dpi} DPI) -> {zip_path} ({zip_path.stat().st_size / 1024:.1f} KB)")
 
