@@ -1,3 +1,3 @@
 problem_id,student_page,teacher_page,model,planned_figures,actual_figures,source,orientation,labels
-A1,,,正数平方的范围,0,0,,,待核
+A1,,,正数平方的范围,0,0,,,无需配图
 A2,,,平行四边形对边,1,1,figures/A2/original.tikz.tex,AB向右,待核

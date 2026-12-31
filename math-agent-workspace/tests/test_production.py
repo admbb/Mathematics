@@ -83,3 +83,37 @@ class ProductionTests(unittest.TestCase):
         self.assertFalse(scan(["3.求114。B4求14"], labels, [1, 1], cfg))
         self.assertTrue(scan(["3.求14。B4求114"], labels, [1, 1], cfg))
         self.assertTrue(scan(["故选B"], [], [], {}))
+
+    def test_geometry(self):
+        from figure_audit import residual, verify_points
+        pts = {"A": (0, 0), "B": (4, 0), "M": (2, 0), "C": (2, 3), "D": (2, -3)}
+        for rule in [("angle", "A", "M", "C", 90), ("midpoint", "M", "A", "B"),
+                     ("reflection", "C", "D", "A", "B"), ("distance", "M", "D", 3),
+                     ("perpendicular", "A", "B", "C", "D"), ("parallel", "A", "M", "M", "B")]:
+            self.assertAlmostEqual(residual(pts, rule), 0)
+        with self.assertRaises(ValueError):
+            verify_points(pts, {"constraints": [["reflection", "C", "M", "A", "B"]]})
+
+    def test_missing_link(self):
+        from figure_audit import verify_source
+        self.content.write_text(r"\coordinate (A) at (0,0);\coordinate (B) at (1,0);", encoding="utf8")
+        spec = {"file": "source/content.tex", "constraints": [["distance", "A", "B", 1]],
+                "links": [["A", "B"]]}
+        with self.assertRaisesRegex(ValueError, "missing link"):
+            verify_source(self.root, "fig", spec)
+
+    def test_size_and_edition(self):
+        from figure_audit import measurements
+        spec = {"P": {"file": "fig.tex", "edition": "teacher",
+                      "width_cm": [1, 3], "height_cm": [1, 3]}}
+        log = self.root / "source/demo_teacher.mgsize"
+        line = "P,../fig.tex,4000000,4000000,8000000"
+        log.write_text(line)
+        measurements(self.root, "demo", spec)
+        log.write_text(line.replace("4000000", "7000000"))
+        with self.assertRaisesRegex(ValueError, "outside"):
+            measurements(self.root, "demo", spec)
+        log.write_text(line)
+        (self.root / "source/demo_student.mgsize").write_text(line)
+        with self.assertRaisesRegex(ValueError, "editions"):
+            measurements(self.root, "demo", spec)

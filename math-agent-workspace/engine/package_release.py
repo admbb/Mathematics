@@ -27,7 +27,7 @@ if str(WORKSPACE_ROOT / "engine") not in sys.path:
 
 from export_problem_cards import export_problem_cards
 
-SKIP_EXTS = {".aux", ".out", ".toc", ".pages", ".fls", ".fdb_latexmk", ".synctex.gz"}
+SKIP_EXTS = {".aux", ".out", ".toc", ".pages", ".mgsize", ".fls", ".fdb_latexmk", ".synctex.gz"}
 SKIP_DIRS = {"previews", "__pycache__"}
 
 

@@ -23,12 +23,19 @@ STYLES_DIR = WORKSPACE_ROOT / "tex_core" / "styles"
 
 def fingerprint(root, name):
     digest = hashlib.sha256()
-    paths = [root / "verify_math.py", root / "build_figures.py", root / "student_guard.json", root / "problem_index.csv"]
+    paths = [root / "verify_math.py", root / "build_figures.py", root / "student_guard.json", root / "figure_plan.json"]
     paths += [root / "pdf" / f"{name}_{ed}.pdf" for ed in ("student", "teacher")]
     for folder in (root / "source", root / "problems", root / "figures", WORKSPACE_ROOT / "tex_core"):
         paths.extend(sorted(p for p in folder.rglob("*") if p.is_file()
                             and p.suffix in {".tex", ".sty", ".cls", ".tikz", ".png", ".jpg", ".ggb", ".py"}
                             and not p.name.startswith(("cards_student.", "cards_teacher."))))
+    # Review annotations may change after compilation. Protect IDs and page mappings.
+    index = root / "problem_index.csv"
+    if index.exists():
+        import csv
+        with index.open(encoding="utf-8-sig", newline="") as file:
+            for row in csv.DictReader(file):
+                digest.update(json.dumps([row.get(k) for k in sorted(row) if k != "labels"]).encode())
     for path in paths:
         if path.is_file():
             digest.update(path.name.encode())
@@ -177,6 +184,9 @@ def main():
 
     (audit_dir / "report.json").unlink(missing_ok=True)
     preflight(lec_dir, args.verify)
+    from figure_audit import plan, verify_source, measurements
+    specs = plan(lec_dir)
+    geometry = {key: verify_source(lec_dir, key, spec) for key, spec in specs.items()}
     st = run_lualatex(src_dir, pdf_dir, audit_dir, prev_dir, "student.tex", f"{args.name}_student")
     te = run_lualatex(src_dir, pdf_dir, audit_dir, prev_dir, "teacher.tex", f"{args.name}_teacher")
 
@@ -190,6 +200,8 @@ def main():
         _, problems = load_problems(src_dir)
         review = audit(lec_dir, args.name, [key for key, _ in problems],
                        {"student": st["pages"], "teacher": te["pages"]})
+        review["geometry"] = geometry
+        review["sizes"] = measurements(lec_dir, args.name, specs)
         if review["errors"] or (args.verify and review["unresolved_pages"]):
             st["ok"] = False
     report = {

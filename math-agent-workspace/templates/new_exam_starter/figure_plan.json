@@ -1,0 +1,13 @@
+{
+  "A2-1": {
+    "file": "figures/A2/original.tikz.tex",
+    "edition": "teacher",
+    "width_cm": [3, 5],
+    "height_cm": [2, 4],
+    "constraints": [
+      ["distance", "A", "B", 4], ["distance", "B", "C", 3],
+      ["parallel", "A", "B", "D", "C"], ["parallel", "A", "D", "B", "C"]
+    ],
+    "links": [["A","B"], ["B","C"], ["C","D"], ["D","A"]]
+  }
+}

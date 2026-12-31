@@ -377,7 +377,7 @@ def render_cards(
             start = end
 
     if not keep_temp:
-        for ext in (".tex", ".pdf", ".aux", ".log", ".out", ".pages"):
+        for ext in (".tex", ".pdf", ".aux", ".log", ".out", ".pages", ".mgsize"):
             f = src_dir / f"cards_{edition}{ext}"
             if f.exists():
                 f.unlink()

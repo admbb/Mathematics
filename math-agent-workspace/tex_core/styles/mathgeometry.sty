@@ -170,4 +170,13 @@
   \end{pgfonlayer}%
 }
 
+% Report the actual TeX box including labels, in scaled points.
+\newsavebox{\mgfigurebox}
+\newwrite\mgmeasure
+\AtBeginDocument{\immediate\openout\mgmeasure=\jobname.mgsize}
+\newcommand{\mgFigure}[2]{%
+  \sbox{\mgfigurebox}{\ignorespaces\input{#2}\unskip}%
+  \immediate\write\mgmeasure{#1,#2,\number\wd\mgfigurebox,\number\dimexpr\ht\mgfigurebox+\dp\mgfigurebox\relax,\number\linewidth}%
+  \usebox{\mgfigurebox}%
+}
 \endinput
