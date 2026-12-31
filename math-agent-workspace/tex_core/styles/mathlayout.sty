@@ -203,4 +203,13 @@
 }{}
 \ifdefstring{\MATHEXAM@layout}{8k2col}{\geometry{papersize={390mm,270mm},columnsep=12mm}}{}
 \ifdefstring{\MATHEXAM@layout}{a3two}{\geometry{papersize={420mm,297mm},columnsep=12mm}}{}
+
+% Teacher-only gallery. The generator sets row breaks, never scale the final box.
+\newcommand{\mgPanel}[5]{%
+  \begin{minipage}[t]{#1\linewidth}\centering\vspace{0pt}%
+  \mgFigure{#2}{#3}\par\smallskip
+  {\small\bfseries\sffamily\color{mgPrimary}#4\par}%
+  \smallskip{\small\(\displaystyle #5\)\par}%
+  \end{minipage}%
+}
 \endinput

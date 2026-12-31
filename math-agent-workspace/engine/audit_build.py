@@ -23,7 +23,7 @@ STYLES_DIR = WORKSPACE_ROOT / "tex_core" / "styles"
 
 def fingerprint(root, name):
     digest = hashlib.sha256()
-    paths = [root / "verify_math.py", root / "build_figures.py", root / "student_guard.json", root / "figure_plan.json"]
+    paths = [root / "verify_math.py", root / "build_figures.py", root / "student_guard.json", root / "figure_plan.json", root / "gallery_plan.json"]
     paths += [root / "pdf" / f"{name}_{ed}.pdf" for ed in ("student", "teacher")]
     for folder in (root / "source", root / "problems", root / "figures", WORKSPACE_ROOT / "tex_core"):
         paths.extend(sorted(p for p in folder.rglob("*") if p.is_file()
@@ -187,6 +187,10 @@ def main():
     from figure_audit import plan, verify_source, measurements
     specs = plan(lec_dir)
     geometry = {key: verify_source(lec_dir, key, spec) for key, spec in specs.items()}
+    from gallery import generate
+    from export_problem_cards import load_problems
+    _, problems = load_problems(src_dir)
+    generate(lec_dir, specs, problem_ids=[key for key, _ in problems])
     st = run_lualatex(src_dir, pdf_dir, audit_dir, prev_dir, "student.tex", f"{args.name}_student")
     te = run_lualatex(src_dir, pdf_dir, audit_dir, prev_dir, "teacher.tex", f"{args.name}_teacher")
 
@@ -195,9 +199,7 @@ def main():
 
     review = {}
     if st["ok"] and te["ok"]:
-        from export_problem_cards import load_problems
         from student_audit import audit
-        _, problems = load_problems(src_dir)
         review = audit(lec_dir, args.name, [key for key, _ in problems],
                        {"student": st["pages"], "teacher": te["pages"]})
         review["geometry"] = geometry

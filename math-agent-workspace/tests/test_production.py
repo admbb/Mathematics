@@ -117,3 +117,37 @@ class ProductionTests(unittest.TestCase):
         (self.root / "source/demo_student.mgsize").write_text(line)
         with self.assertRaisesRegex(ValueError, "editions"):
             measurements(self.root, "demo", spec)
+
+    def test_gallery_thresholds(self):
+        from gallery import must_split, render
+        base = dict(actions=1, parts=1, cases=1, intersections=7, labels=7, aux_circles=1)
+        self.assertFalse(must_split(base))
+        for key in base:
+            group = dict(base, steps=[])
+            group[key] += 1
+            self.assertTrue(must_split(group))
+            with self.assertRaises(ValueError):
+                render(group, {})
+
+    def test_gallery_layout(self):
+        from gallery import render
+        specs = {str(i): dict(edition="teacher", file=f"{i}.tex") for i in range(5)}
+        steps = [dict(id=k, title="step"+k, formula="x="+k) for k in specs]
+        group = dict(actions=2, parts=1, cases=1, intersections=4, labels=4, aux_circles=0)
+        for n in (2, 3, 4):
+            result = render(dict(group, steps=steps[:n]), specs)
+            self.assertEqual(result.count(r"\mgPanel"), n)
+            self.assertEqual(result.count(r"\par\medskip"), int(n == 4))
+        with self.assertRaises(ValueError):
+            render(dict(group, steps=steps), specs)
+        steps[0]["formula"] = ""
+        with self.assertRaises(ValueError):
+            render(dict(group, steps=steps[:2]), specs)
+
+    def test_label_sector(self):
+        from figure_checks import label_position
+        points = {"A": (0, 0), "B": (1, 0), "C": (0, 1)}
+        for text, gap in (("A", 1.8), (r"E(D_{1})", 4.5)):
+            style = label_position("A", text, points, ["AB", "AC"])
+            self.assertIn(f"225.000:{gap}pt", style)
+            self.assertNotIn("fill", style)

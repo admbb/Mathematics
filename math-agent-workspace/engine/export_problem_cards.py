@@ -308,6 +308,13 @@ def render_cards(
     if not content_tex.exists():
         raise FileNotFoundError(f"Missing {content_tex}")
 
+    if __package__:
+        from .figure_audit import plan
+        from .gallery import generate
+    else:
+        from figure_audit import plan
+        from gallery import generate
+    generate(lec_dir, plan(lec_dir), {s.strip() for s in only.split(",")} if only else None)
     content_macros, all_problems = load_problems(src_dir)
     problems = select_problems(all_problems, only)
     if not problems:

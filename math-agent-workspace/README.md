@@ -1,8 +1,10 @@
-# 数学讲义与试卷 LaTeX + GeoGebra 分步图重构工作区（Agent Turnkey Kit V2.2）
+# 数学讲义与试卷 LaTeX + GeoGebra 分步图重构工作区（Agent Turnkey Kit V2.3）
 
 本地工作区遵循[统一生产规范](../数学教材统一生产规范.md)。从 [双版模板](templates/new_lecture_starter/source/) 起稿，student.tex 与 teacher.tex 默认均为 theme=color，灰度打印时两份均设为 theme=print。共享基础色由 tex_core/styles/mgpalette.tex 提供，独立打包时需保留。几何脚本的 --styles-dir 使用 tex_core/styles，默认读取 engine/palette.json。
 
-## V2.2 工作入口
+## V2.3 工作入口
+
+[教师版分步图规范及可编译示例](docs/06_gallery.md) · 2–3 幅单排，4 幅两行两列，点名透明。按题登记拆图阈值与推理动作。
 
 [图形验算、实测尺寸与恢复流程](docs/05_workflow.md) · [项目交接记录](templates/new_exam_starter/交接记录.md)
 
@@ -13,9 +15,9 @@
 
 以下分步命令供调试与多卷合并使用，不必重复执行。
 
-## V2.2 审稿入口
+## V2.3 审稿入口
 
-> 按 math-agent-workspace V2.2 重构，遵守初中学段，先给教研建议单与关键题预览，确认后统一出双版和单总包。
+> 按 math-agent-workspace V2.3 重构，遵守初中学段，先给教研建议单与关键题预览，确认后统一出双版和单总包。
 
 [审稿及页码回填操作](docs/04_review_and_audit.md) · [教研优化建议单](templates/new_exam_starter/教研优化建议单.md)
 
@@ -34,13 +36,13 @@
 
 ## Gemini 任务模式
 
-将[完整提示词](prompts/讲义与试卷重构_Gemini任务模式_V2.2_统一规范V1.3_完整版.txt)和待重构的原稿一起交给 Gemini。允许联网时，可直接从[本工作区](https://github.com/admbb/Mathematics/tree/main/math-agent-workspace)获取模板与引擎。离线时另附工作区 ZIP。Gemini 最终只返回一个教师留存 ZIP，一次解压即可取得双版 PDF、可编辑工程、逐题 PNG 和清单。向学生分发时仅取学生版和无答案卡片。
+将[完整提示词](prompts/讲义与试卷重构_Gemini任务模式_V2.3_统一规范V1.3_完整版.txt)和待重构的原稿一起交给 Gemini。允许联网时，可直接从[本工作区](https://github.com/admbb/Mathematics/tree/main/math-agent-workspace)获取模板与引擎。离线时另附工作区 ZIP。Gemini 最终只返回一个教师留存 ZIP，一次解压即可取得双版 PDF、可编辑工程、逐题 PNG 和清单。向学生分发时仅取学生版和无答案卡片。
 
 下文的四件套是中间产物。运行完 package_release.py 后，用同一个标题执行以下命令。多份原稿共用一个发布目录，按顺序重复传入 --title，文件名前缀须唯一。输出文件已存在时请使用新的版本名。
 
     python3 engine/bundle_release.py --dir release_out --title "第27讲" --out "第27讲_全部成果.zip"
 
-本工作区是一套**开箱即用、可完全复现**的数学教研排版与语义绘图工程套件（V2.2），融合了 **BHCexam 单源双版架构**、**`tex_core/` v1.1 题解强视觉分层样式**、**GeoGebra + TikZ 语义分步图流水线** 以及 **300 DPI「一题一图」单题卡片自动导出引擎**。
+本工作区是一套**开箱即用、可完全复现**的数学教研排版与语义绘图工程套件（V2.3），融合了 **BHCexam 单源双版架构**、**`tex_core/` v1.1 题解强视觉分层样式**、**GeoGebra + TikZ 语义分步图流水线** 以及 **300 DPI「一题一图」单题卡片自动导出引擎**。
 
 将本工作区完整交给任意具备终端、Python 3 与 LuaLaTeX 能力的 AI Agent，只需上传一份中小学数学讲义或试卷 PDF，即可自动完成**全题数学验算 → 零警告双版编译 → 逐页视觉复核 → 默认四件套一键交付**：
 1. `<标题>_教师解析版.pdf`（含深度分析、分步彩色图解、规范对齐解答与教学评注）
@@ -54,7 +56,7 @@
 
 | 路径 | 职责说明 |
 | :--- | :--- |
-| `AGENTS.md` | **AI Agent 必读总入口（V2.2）**：7 步端到端执行 SOP、命令行调用与硬性验收指标 |
+| `AGENTS.md` | **AI Agent 必读总入口（V2.3）**：7 步端到端执行 SOP、命令行调用与硬性验收指标 |
 | `scripts/verify_env.py` | **一键环境健康自检**：检测 `lualatex`、`pdftoppm`、`pdffonts`、CJK 字体、Python 依赖与核心资产 |
 | `prompts/数学讲义_LaTeX与GeoGebra分步图重构提示词.md` | 完整任务提示词（可直接粘贴或附加给任意 AI Agent） |
 | `tex_core/classes/mathexam.cls` | 统一文档类（v1.1，支持 `edition=student\|teacher`、`theme=color\|print`、`mode=lecture\|gaokao`） |

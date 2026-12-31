@@ -20,13 +20,14 @@
 \pgfdeclarelayer{L60relation}
 \pgfdeclarelayer{L70annotation}
 \pgfdeclarelayer{L80conclusion}
-\pgfsetlayers{L00background,L10region,L20reference,L30given,main,L40construction,L50emphasis,L60relation,L70annotation,L80conclusion}
+\pgfdeclarelayer{L90labels}
+\pgfsetlayers{L00background,L10region,L20reference,L30given,main,L40construction,L50emphasis,L60relation,L70annotation,L80conclusion,L90labels}
 
 % ==================== 3. 基础线条与通用样式 ====================
 \tikzset{
   mgBaseLine/.style={line join=round, line cap=round},
   geo/.style={mgBaseLine, color=mgGeo, line width=0.80pt, solid},
-  aux/.style={mgBaseLine, color=mgAuxRed, line width=0.70pt, dash pattern=on 3.2pt off 2.2pt},
+  aux/.style={mgBaseLine, color=mgPrimary!42, line width=0.70pt, dash pattern=on 3.2pt off 2.2pt},
   auxsolid/.style={mgBaseLine, color=mgAuxRed, line width=0.85pt, solid},
   auxblack/.style={mgBaseLine, color=black!75, line width=0.60pt, dash pattern=on 3pt off 2pt},
   gridline/.style={mgBaseLine, color=black!50, line width=0.45pt, dash pattern=on 1.8pt off 1.8pt},
@@ -37,7 +38,7 @@
   inactive/.style={mgBaseLine, color=black!45, line width=0.55pt, solid},
   mgPointDot/.style={circle, fill=mgGeo, inner sep=0pt, minimum size=2.4pt},
   mgAuxDot/.style={circle, fill=mgAuxRed, inner sep=0pt, minimum size=2.4pt},
-  mgLabelHalo/.style={font=\small,text=mgGeo,fill=white,fill opacity=0.82,text opacity=1,inner sep=0.8pt,rounded corners=1pt},
+  mgLabelHalo/.style={font=\small,text=mgGeo,fill=none,inner sep=1.5pt},
   mgLabel/.style={font=\small, text=mgGeo, inner sep=1.5pt},
   mgAuxLabel/.style={font=\small, text=mgAuxRed, inner sep=1.5pt},
   mgSubLabel/.style={font=\footnotesize, text=mgShadeGray, inner sep=1.5pt},
@@ -48,7 +49,7 @@
 \newcommand{\mgSetColorMode}{%
   \mgPaletteColor%
   \tikzset{
-    aux/.style={mgBaseLine, color=mgAuxRed, line width=0.70pt, dash pattern=on 3.2pt off 2.2pt},
+    aux/.style={mgBaseLine, color=mgPrimary!42, line width=0.70pt, dash pattern=on 3.2pt off 2.2pt},
     auxsolid/.style={mgBaseLine, color=mgAuxRed, line width=0.85pt, solid},
     focus/.style={mgBaseLine, color=mgPrimary, line width=1.05pt, solid},
     fillA/.style={fill=mgHlBlue, fill opacity=0.20, postaction={pattern=north east lines, pattern color=black!55}},
@@ -64,7 +65,7 @@
 \newcommand{\mgSetPrintMode}{%
   \mgPalettePrint%
   \tikzset{
-    aux/.style={mgBaseLine, color=black!85, line width=0.70pt, dash pattern=on 3.2pt off 2.2pt},
+    aux/.style={mgBaseLine, color=black!45, line width=0.70pt, dash pattern=on 3.2pt off 2.2pt},
     auxsolid/.style={mgBaseLine, color=black!90, line width=0.85pt, solid},
     focus/.style={mgBaseLine, color=black, line width=1.15pt, solid},
     fillA/.style={fill=black!10, postaction={pattern=north east lines, pattern color=black!55}},
@@ -165,8 +166,8 @@
 
 % 5.5 语义化点与标签
 \newcommand{\mgPoint}[3][above]{%
-  \begin{pgfonlayer}{L70annotation}%
-    \node[mgLabel, #1] at (#2) {$#3$};%
+  \begin{pgfonlayer}{L90labels}%
+    \node[mgLabel, #1,fill=none] at (#2) {$#3$};%
   \end{pgfonlayer}%
 }
 

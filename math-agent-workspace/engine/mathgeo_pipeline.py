@@ -365,9 +365,9 @@ def write_and_verify_ggb(ggb_path: Path, xml_str: str, spec: dict[str, Any]) -> 
 
 # ==================== 3. 统一 TikZ 代码生成器（单源多步 + 四模式） ====================
 if __package__:
-    from .figure_checks import warn_close_points
+    from .figure_checks import warn_close_points, label_position
 else:
-    from figure_checks import warn_close_points
+    from figure_checks import warn_close_points, label_position
 
 
 def emit_tikz_body(
@@ -389,8 +389,9 @@ def emit_tikz_body(
         f"  \\useasboundingbox ({c['xmin']},{c['ymin']}) rectangle ({c['xmax']},{c['ymax']});",
     ]
 
-    dense = warn_close_points({k: v["coords"] for k, v in solved.items()
-                               if v["type"] == "point"}, c["scale"])
+    coords = {k: v["coords"] for k, v in solved.items() if v["type"] == "point"}
+    edges = [solved[k]["points"] for k in step_cfg.get("segments", [])]
+    warn_close_points(coords, c["scale"])
     # 统一坐标定义（全步骤一致）
     for name, info in solved.items():
         if info["type"] == "point":
@@ -450,8 +451,8 @@ def emit_tikz_body(
     for pt in step_cfg.get("points", []):
         if pt in labels:
             lb = dict(labels[pt])
-            if lb.get("halo", pt in dense):
-                lb["pos"] += ",mgLabelHalo"
+            if not lb.get("manual_position"):
+                lb["pos"] = label_position(pt, lb["text"], coords, edges)
             lines.append(f"  \\mgPoint[{lb['pos']}]{{{pt}}}{{{lb['text']}}}")
 
     if step_cfg.get("annotations"):
