@@ -11,11 +11,11 @@ def check_name(name):
         raise ValueError(f"Unsafe archive path: {name!r}")
 
 
-def bundle(folder, titles, output):
+def bundle(folder, titles, output, force=False):
     names = set()
     manifest = ["教师留存。仅向学生分发学生讲义版和已核对的无答案题卡。"]
     output.parent.mkdir(parents=True, exist_ok=True)
-    if output.exists():
+    if output.exists() and not force:
         raise FileExistsError(output)
     with TemporaryDirectory(dir=output.parent) as tmp:
         target = Path(tmp) / "result.zip"
@@ -58,7 +58,10 @@ def bundle(folder, titles, output):
         with ZipFile(target) as archive:
             if archive.testzip() is not None or len(archive.namelist()) != len(names) + 1:
                 raise ValueError("Archive verification failed")
-        target.rename(output)
+        if force:
+            target.replace(output)
+        else:
+            target.rename(output)
     print(output, len(names), "files + manifest")
 
 

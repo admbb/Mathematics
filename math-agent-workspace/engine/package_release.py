@@ -57,6 +57,13 @@ def main():
     if (not all(report[ed]["ok"] for ed in ("student", "teacher"))
             or report.get("fingerprint") != fingerprint(lec_dir, args.lecture_name)):
         raise SystemExit("Audit failed or out of date. Re-run audit_build.py")
+    from text_checks import config
+    originals = {(lec_dir / item["original"]).resolve()
+                 for item in config(lec_dir).get("comparisons", [])}
+    approved_sheets = {k+".png" for k in report["review"].get("comparisons", {})}
+    from visual_diff_sheet import pending
+    if pending(lec_dir, report["review"].get("comparisons", {})):
+        raise SystemExit("Review pending comparison sheets before release")
     st_pdf = lec_dir / "pdf" / f"{args.lecture_name}_student.pdf"
     te_pdf = lec_dir / "pdf" / f"{args.lecture_name}_teacher.pdf"
     assert st_pdf.exists(), f"Missing {st_pdf}"
@@ -80,6 +87,10 @@ def main():
             if not p.is_file():
                 continue
             rel = p.relative_to(lec_dir)
+            if rel.parts[:2] == ("audit", "comparisons") and p.name not in approved_sheets:
+                continue
+            if rel.parts[0] == "originals" or p.resolve() in originals:
+                continue
             if "previews" in rel.parts and p.name.startswith("preview_grid") and p.suffix == ".png":
                 zf.write(p, Path("math-project") / args.lecture_name / rel)
                 continue

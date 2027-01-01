@@ -11,7 +11,7 @@ check 重建本工程的静态图，强制验算，调用 LuaLaTeX 和 Poppler �
 
     python3 engine/workflow.py release work/demo --title "圆单元后测"
 
-默认仅输出一个含双版、工程、白底学生题卡的 ZIP。可加 --cards-edition both --cards-bg transparent。发布前检查版本、计划与实际图数列、待核标签以及题卡数量。同名总包不覆盖。仅改 labels 不影响编译审计，其他台账变化须重跑 check。旧模板没有 labels、计划图数或几何计划时不自动获得这些检查，需补齐后使用。
+默认仅输出一个含双版、工程、白底学生题卡的 ZIP。可加 --cards-edition both --cards-bg transparent。发布前检查版本、计划与实际图数列、待核标签以及题卡数量。同名总包默认不覆盖。明确要求同版本修订才加 --force，新包通过校验后原子替换。已配置原图的题需按 [终审细则](07_final_checks.md) 核对并登记。仅改 labels 不影响编译审计，其他台账变化须重跑 check。旧模板没有 labels、计划图数或几何计划时不自动获得这些检查，需补齐后使用。
 
 ## 先验算后排图
 
@@ -25,3 +25,9 @@ check 重建本工程的静态图，强制验算，调用 LuaLaTeX 和 Poppler �
 ## 恢复
 
 交接时保留原项目名、work/ 下的源文件、验算脚本、报告、题号索引、图形计划及交接记录。不要把历史发布包或私人素材复制进项目。复用总包时从完整工程中的 math-project/ 运行 status，项目路径直接写子目录名。换字体、依赖或编译环境后重新 check。未确认的改编留在建议单。
+
+## 多卷合包
+
+分卷构建时每卷分别完成 check、原图签收和逐页复核。确认 status 显示审计有效，待核标签、图数差异和待签收列表均为空。将每卷标题设为不同文件名前缀，按 [手动发布](08_manual_build.md) 输出到同一临时目录，最后按原稿顺序合包。
+
+    python3 engine/bundle_release.py --dir release_out --title "第一卷" --title "第二卷" --out "全套_全部成果.zip"

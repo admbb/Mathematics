@@ -135,6 +135,16 @@ def extract_problems(content_text: str) -> Tuple[List[str], List[Tuple[str, str]
             i += 1
             continue
 
+        clean = re.sub(r"\\(?:mathneedspace|needspace|Needspace)\s*\{(?:[^{}]|\{[^{}]*\})*\}", "", ln)
+        group = re.search(r"\\(?:questiongroup|lecturesection)\b", re.split(r"(?<!\\)%", clean)[0])
+        if group:
+            if clean[:group.start()].strip() and (cur_label or cur_lines):
+                cur_lines.append(clean[:group.start()])
+            flush()
+            i += 1
+            continue
+        ln = clean
+        lines[i] = clean
         if SECTION_BREAK_RE.match(ln):
             flush()
             i += 1
@@ -257,7 +267,7 @@ def crop_cards_uniform_width(raw_pngs: List[Path], out_pngs: List[Path], dpi: in
         cropped.save(dst, "PNG", dpi=(dpi, dpi))
 
 
-def load_problems(src):
+def expanded_source(src):
     """Expand only standalone problem inputs, leaving TikZ and other inputs intact."""
     def expand(match):
         path = (src / match[1]).with_suffix(".tex") if not match[1].endswith(".tex") else src / match[1]
@@ -265,7 +275,11 @@ def load_problems(src):
 
     text = (src / "content.tex").read_text("utf8")
     text = re.sub(r"(?m)^[ \t]*\\input\{((?:\.\./)?problems/[^{}\n]+)\}[ \t]*(?:%.*)?$", expand, text)
-    return extract_problems(text)
+    return text
+
+
+def load_problems(src):
+    return extract_problems(expanded_source(src))
 
 
 def select_problems(problems, only):
@@ -309,6 +323,11 @@ def render_cards(
         raise FileNotFoundError(f"Missing {content_tex}")
 
     if __package__:
+        from .text_checks import check_pdf, check_sources, config
+    else:
+        from text_checks import check_pdf, check_sources, config
+    check_sources(lec_dir)
+    if __package__:
         from .figure_audit import plan
         from .gallery import generate
     else:
@@ -344,6 +363,9 @@ def render_cards(
     out_dir.mkdir(parents=True, exist_ok=True)
 
 
+    headings = re.findall(r"\\(?:questiongroup|lecturesection)\*?\s*\{([^{}]+)\}",
+                          expanded_source(src_dir))
+    check_pdf(cards_pdf, config(lec_dir), headings)
     with tempfile.TemporaryDirectory(prefix="math_cards_") as tmp:
         tmp_path = Path(tmp)
         raw_prefix = tmp_path / "raw"

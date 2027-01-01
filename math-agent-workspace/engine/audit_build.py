@@ -23,7 +23,14 @@ STYLES_DIR = WORKSPACE_ROOT / "tex_core" / "styles"
 
 def fingerprint(root, name):
     digest = hashlib.sha256()
-    paths = [root / "verify_math.py", root / "build_figures.py", root / "student_guard.json", root / "figure_plan.json", root / "gallery_plan.json"]
+    paths = [root / "project.json", root / "verify_math.py", root / "build_figures.py", root / "student_guard.json", root / "figure_plan.json", root / "gallery_plan.json"]
+    project = root / "project.json"
+    if project.exists():
+        for item in json.loads(project.read_text("utf8")).get("comparisons", []):
+            original = (root / item["original"]).resolve()
+            if not original.is_relative_to(root.resolve()):
+                raise ValueError("Original outside project")
+            paths.append(original)
     paths += [root / "pdf" / f"{name}_{ed}.pdf" for ed in ("student", "teacher")]
     for folder in (root / "source", root / "problems", root / "figures", WORKSPACE_ROOT / "tex_core"):
         paths.extend(sorted(p for p in folder.rglob("*") if p.is_file()
@@ -183,6 +190,8 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
 
     (audit_dir / "report.json").unlink(missing_ok=True)
+    from text_checks import check_pdf, check_sources, config
+    grade_warnings = check_sources(lec_dir)
     preflight(lec_dir, args.verify)
     from figure_audit import plan, verify_source, measurements
     specs = plan(lec_dir)
@@ -202,6 +211,11 @@ def main():
         from student_audit import audit
         review = audit(lec_dir, args.name, [key for key, _ in problems],
                        {"student": st["pages"], "teacher": te["pages"]})
+        review["grade_warnings"] = grade_warnings
+        review["words_to_review"] = {ed: check_pdf(pdf_dir / f"{args.name}_{ed}.pdf", config(lec_dir))
+                                     for ed in ("student", "teacher")}
+        from visual_diff_sheet import build
+        review["comparisons"] = build(lec_dir, args.name)
         review["geometry"] = geometry
         review["sizes"] = measurements(lec_dir, args.name, specs)
         if review["errors"] or (args.verify and review["unresolved_pages"]):

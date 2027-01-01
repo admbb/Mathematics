@@ -22,4 +22,4 @@
 
 新建 gallery_plan.json 时须覆盖全部题号。只给 steps 非空的题插入图组。为保留旧项目可编译性，缺少清单时沿用旧排版，不能据此认定已完成 V2.3 检查。引擎按所填的拆图条件检查图数、教师版归属、焦点样式、标题和公式，检查常规点名写法的数量。图源用显式 \draw[focus]，旧构造用 \draw[aux]。每图一个文件，避免在图中套用二次变换。审阅图形时检查虚线是否仍有必要，检查未来对象和无关分支是否隐藏。
 
-常规直线模型用 engine/figure_checks.py 的 label_position(name, text, points, edges)，只传当前可见线段并在交点处分段。弧线、重合点、曲线和复杂标签需要人工确认，动态生成器可设置 manual_position 为 true 并指定 pos。旧 mgLabelHalo 样式名仅保留透明兼容定义。
+常规直线模型用 engine/figure_checks.py 的 label_position(name, text, points, edges)，只传当前可见线段并在交点处分段。弧线、重合点、曲线和复杂标签需要人工确认，动态生成器可设置 manual_position 为 true 并指定 pos。旧 mgLabelHalo 样式名仅保留透明兼容定义。网格或阴影上的说明文字按 [终审细则](07_final_checks.md) 使用 mgHalo，点名继续透明。

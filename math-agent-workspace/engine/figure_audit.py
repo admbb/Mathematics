@@ -73,6 +73,28 @@ def verify_source(root, key, spec):
     for a, b in spec.get("links", []):
         if frozenset((f"({a})", f"({b})")) not in edges:
             raise ValueError(f"{key}: missing link {a}-{b}")
+    solid, fills = set(), []
+    for cmd, opts, body in re.findall(r"\\(draw|filldraw|fill|path)\b\s*(?:\[([^\]]*)\])?\s*([^;]+);", text):
+        chain = re.split(r"\s*--\s*", body.strip())
+        closed = chain[-1] == "cycle"
+        if closed:
+            chain[-1] = chain[0]
+        if cmd in ("draw", "filldraw") and not re.search(r"dash|dotted|\baux(?:black)?\b|draw=none|opacity=0(?:,|$)", opts):
+            solid.update(frozenset(pair) for pair in zip(chain, chain[1:]))
+        if closed and (cmd.startswith("fill") or re.search(r"\bfill(?:[ABC]|Neutral|=)", opts)) and "fill=none" not in opts and not re.search(r"opacity=0(?:,|$)", opts):
+            fills.append({frozenset(pair) for pair in zip(chain, chain[1:])})
+    for a, b in spec.get("solid_links", []):
+        if frozenset((f"({a})", f"({b})")) not in solid:
+            raise ValueError(f"{key}: missing solid {a}-{b}")
+    for loop in spec.get("filled_cycles", []):
+        nodes = [f"({pt})" for pt in loop]
+        if len(nodes) < 3 or {frozenset(pair) for pair in zip(nodes, nodes[1:]+nodes[:1])} not in fills:
+            raise ValueError(f"{key}: missing fill {loop}")
+    for rule in spec.get("dimensions", []):
+        a, b, label = rule
+        pattern = r"\\mgDimension\s*\{" + re.escape(a) + r"\}\{" + re.escape(b) + r"\}\{" + re.escape(label) + r"\}"
+        if a not in points or b not in points or not re.search(pattern, text):
+            raise ValueError(f"{key}: dimension mismatch {rule}")
     if not spec["constraints"]:
         raise ValueError(f"{key}: empty constraints")
     return verify_points(points, spec)

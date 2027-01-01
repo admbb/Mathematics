@@ -38,6 +38,7 @@
   inactive/.style={mgBaseLine, color=black!45, line width=0.55pt, solid},
   mgPointDot/.style={circle, fill=mgGeo, inner sep=0pt, minimum size=2.4pt},
   mgAuxDot/.style={circle, fill=mgAuxRed, inner sep=0pt, minimum size=2.4pt},
+  mgHalo/.style={fill=white,fill opacity=0.9,text opacity=1,inner sep=1.2pt},
   mgLabelHalo/.style={font=\small,text=mgGeo,fill=none,inner sep=1.5pt},
   mgLabel/.style={font=\small, text=mgGeo, inner sep=1.5pt},
   mgAuxLabel/.style={font=\small, text=mgAuxRed, inner sep=1.5pt},
@@ -180,4 +181,12 @@
   \immediate\write\mgmeasure{#1,#2,\number\wd\mgfigurebox,\number\dimexpr\ht\mgfigurebox+\dp\mgfigurebox\relax,\number\linewidth}%
   \usebox{\mgfigurebox}%
 }
+\newcommand{\mgDimension}[3]{\draw[<->] (#1)--(#2) node[midway,above,sloped] {$#3$};}
+\newcommand{\mgChart}[4]{%
+  \par\noindent\begin{minipage}{\linewidth}%
+  {\centering\bfseries #1\par}\smallskip
+  {\raggedleft\small #2\par}\smallskip
+  {\centering\small #3\par}\medskip
+  {\centering #4\par}%
+  \end{minipage}\par}
 \endinput
